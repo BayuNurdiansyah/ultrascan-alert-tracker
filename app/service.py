@@ -1,7 +1,7 @@
 """Penghubung parser, tracker, dan database."""
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -23,12 +23,39 @@ def profile_for(s: Session, family: str, name: str) -> SignalProfile:
         or s.scalar(select(SignalProfile).where(SignalProfile.family == "LAINNYA"))
 
 
+def session_day(t: datetime) -> date:
+    """Hari bursa yang dituju sebuah alert: jam 16:00 ke atas atau akhir pekan ikut hari bursa berikutnya."""
+    t = (t if t.tzinfo else t.replace(tzinfo=WIB)).astimezone(WIB)
+    d = t.date()
+    if t.hour >= 16 or d.weekday() >= 5:
+        d += timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def _manual_duplicate(s: Session, channel: Channel, parsed: ParsedSignal, level: int, price: int) -> bool:
+    """Format manual tidak punya jam di teksnya, jadi pesan yang sama dikirim ulang dianggap duplikat
+    kalau saham, jenis, level, dan harga sama untuk hari bursa yang sama."""
+    day = session_day(parsed.alert_time)
+    lo = datetime.combine(day - timedelta(days=4), time(0, 0), WIB)
+    hi = datetime.combine(day + timedelta(days=1), time(0, 0), WIB)
+    rows = s.scalars(select(Signal.alert_time).where(
+        Signal.channel_id == channel.id, Signal.stock == parsed.stock, Signal.signal_name == parsed.signal_name,
+        Signal.level == level, Signal.entry_price == price, Signal.alert_time >= lo, Signal.alert_time < hi))
+    return any(session_day(t) == day for t in rows)
+
+
 def ingest(s: Session, channel: Channel, parsed: ParsedSignal, *, source: str = "telegram",
            tg_message_id: int | None = None) -> list[Signal]:
     """Simpan sinyal hasil parser. Duplikat (channel, emiten, signal, jam, level) diabaikan."""
     prof = profile_for(s, parsed.signal_family, parsed.signal_name)
     group_key = f"{channel.slug}:{parsed.stock}:{parsed.signal_name}:{parsed.alert_time:%Y%m%d%H%M%S}"
     created = []
+    # Pesan manual yang SEMUA levelnya sudah ada di hari bursa yang sama = kiriman ulang, lewati seluruhnya
+    if parsed.source_format == "manual" and parsed.entries and all(
+            _manual_duplicate(s, channel, parsed, e.level, e.price) for e in parsed.entries):
+        return created
     for e in parsed.entries:
         exists = s.scalar(select(Signal.id).where(
             Signal.channel_id == channel.id, Signal.stock == parsed.stock, Signal.signal_name == parsed.signal_name,

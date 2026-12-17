@@ -138,3 +138,17 @@ def test_hari_alert_dibekukan_setelah_5_hari(s):
     refresh_signal(s, sig, src2, now=datetime(2026, 12, 22, 17, 0, tzinfo=WIB))
     assert sig.h0_high == 134 and sig.status == "TRACKING"
     assert sig.entry_time.replace(tzinfo=None) == t.replace(tzinfo=None)
+
+
+def test_sinyal_manual_dikirim_ulang_dianggap_duplikat(s):
+    bow = "Singnal Name: #BOW\nStock: UNIQ\nBuy 1 : 100\nBuy 2 : 90\nBuy 3 : 80"
+    c = ch(s, "bot-2")
+    first = ingest(s, c, parse_message(bow, datetime(2026, 12, 17, 23, 50, tzinfo=WIB))[0])
+    again = ingest(s, c, parse_message(bow, datetime(2026, 12, 18, 0, 15, tzinfo=WIB))[0])   # lewat tengah malam
+    assert len(first) == 3 and again == []
+    # hari bursa berikutnya (Senin) dengan harga sama = sinyal baru
+    nxt = ingest(s, c, parse_message(bow, datetime(2026, 12, 21, 9, 5, tzinfo=WIB))[0])
+    assert len(nxt) == 3
+    # harga berbeda di hari yang sama = sinyal baru
+    other = ingest(s, c, parse_message(bow.replace("Buy 1 : 100", "Buy 1 : 105"), datetime(2026, 12, 21, 10, 0, tzinfo=WIB))[0])
+    assert [x.level for x in other] == [1, 2, 3]          # rencana BOW baru, semua level ikut
