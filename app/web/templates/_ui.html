@@ -1,0 +1,8 @@
+{# Judul halaman seragam: ikon, judul, keterangan singkat, dan isi samping opsional (caller). #}
+{% macro head(ic, title, sub=None) %}
+<header class="ph">
+  <span class="ph-ic" aria-hidden="true">{{ icon(ic) }}</span>
+  <div class="ph-tx"><h1>{{ title }}</h1>{% if sub %}<p>{{ sub }}</p>{% endif %}</div>
+  {% if caller %}<div class="ph-side">{{ caller() }}</div>{% endif %}
+</header>
+{% endmacro %}

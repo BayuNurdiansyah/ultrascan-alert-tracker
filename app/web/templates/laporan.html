@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Laporan PDF · Ultrascan{% endblock %}
 {% block main %}
-<div class="page-head"><h1>Laporan PDF</h1><span class="grow"></span>
-  <div class="chips">{% for c in channels %}<a href="/laporan?channel={{ c.slug }}" class="{{ 'on' if c.id == sel.id }}">{{ c.name }}</a>{% endfor %}</div>
-</div>
+{% call ui.head('download', 'Laporan PDF', 'Rekap mingguan dan bulanan lengkap dengan grafik, siap diunduh dan dibagikan.') %}
+  <nav class="tabs">{% for c in channels %}<a href="/laporan?channel={{ c.slug }}" class="{{ 'on' if c.id == sel.id }}">{{ c.name }}</a>{% endfor %}</nav>
+{% endcall %}
 <div class="rep-grid">
   {% for title, items in [('Mingguan', weeks), ('Bulanan', months)] %}
   <section class="glass"><div class="hd">{{ icon('calendar') }}<h2>{{ title }}</h2></div>

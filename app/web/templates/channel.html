@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}{{ ch.name }} · Ultrascan{% endblock %}
 
 {% macro spark(r, w=96, h=30) %}{% set p = spark_points(r, w, h) %}{% if p %}
@@ -10,12 +11,11 @@
 </svg>{% else %}<span class="faint" style="font-size:12px;display:block">{{ 'Baru hari pertama' if r.days else 'Menunggu harga' }}</span>{% endif %}{% endmacro %}
 
 {% block main %}
-<div class="page-head">
-  <h1>{{ ch.name }}</h1>
-  <span class="live"><i></i>Update otomatis<span class="long">&nbsp;tiap 15 menit saat jam bursa</span></span>
-  <span class="grow"></span>
-  <nav class="tabs">{% for c in channels %}<a href="/channel/{{ c.slug }}" class="{{ 'on' if c.id == ch.id }}">{{ c.name }}</a>{% endfor %}</nav>
-</div>
+{% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
+  'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
+  <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>
+  <nav class="tabs hide-m">{% for c in channels %}<a href="/channel/{{ c.slug }}" class="{{ 'on' if c.id == ch.id }}">{{ c.name }}</a>{% endfor %}</nav>
+{% endcall %}
 
 {% if role == 'umum' %}
 <div class="note">{{ icon('clock') }}<span>Alert tampil untuk publik {{ ch.public_delay_minutes // 60 }} jam setelah muncul.

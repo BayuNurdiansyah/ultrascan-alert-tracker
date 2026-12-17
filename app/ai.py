@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from datetime import datetime, timedelta
 
@@ -35,7 +36,30 @@ LOOKBACK_DAYS = {"15m": 12, "30m": 20, "1h": 35, "2h": 50, "1d": 150}
 INTRADAY_LIMIT_DAYS = 58          # Yahoo hanya menyimpan candle intraday sekitar 60 hari
 PENDING_WINDOW = timedelta(days=3)
 YAHOO_DELAY = timedelta(minutes=20)
-DEFAULT_MODEL = {"openai": "gpt-5.4-mini", "gemini": "gemini-2.5-flash"}
+DEFAULT_MODEL = {"openai": "gpt-5.4-mini", "gemini": "auto"}
+_GEMINI_FALLBACK = "gemini-flash-latest"
+_gemini_cache: dict[str, str] = {}
+
+
+def resolve_gemini_model(api_key: str, http: httpx.Client) -> str:
+    """Pilih model Gemini Flash stabil terbaru yang tersedia untuk API key ini (sekali per proses)."""
+    if api_key in _gemini_cache:
+        return _gemini_cache[api_key]
+    best, best_v = _GEMINI_FALLBACK, (-1,)
+    try:
+        r = http.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000},
+                     headers={"x-goog-api-key": api_key})
+        r.raise_for_status()
+        for m in r.json().get("models", []):
+            mt = re.fullmatch(r"models/gemini-(\d+(?:\.\d+)?)-flash", m.get("name", ""))
+            if mt and "generateContent" in m.get("supportedGenerationMethods", []):
+                v = tuple(int(x) for x in mt.group(1).split("."))
+                if v > best_v:
+                    best, best_v = m["name"].removeprefix("models/"), v
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("Daftar model Gemini gagal diambil (%s), pakai %s", e, _GEMINI_FALLBACK)
+    _gemini_cache[api_key] = best
+    return best
 
 
 def _wib(t: datetime) -> datetime:
@@ -227,6 +251,8 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
         else:
+            if model == "auto":
+                model = resolve_gemini_model(api_key, http)
             r = http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                           headers={"x-goog-api-key": api_key},
                           json={"systemInstruction": {"parts": [{"text": system}]},
@@ -343,6 +369,12 @@ if __name__ == "__main__":
                 sys.exit("Sinyal tidak ditemukan")
             print(f"Sumber: {analyze_group(s, sig)}\n\n{sig.ai_analysis}")
     elif cmd == "tes":
-        print(call_ai("Jawab singkat.", "Balas dengan satu kata: siap"))
+        prov = (settings.ai_provider or "").lower()
+        if prov == "gemini" and not settings.ai_model and settings.ai_api_key:
+            with httpx.Client(timeout=30) as h:
+                print(f"Model Gemini: {resolve_gemini_model(settings.ai_api_key, h)}")
+        else:
+            print(f"Model: {settings.ai_model or DEFAULT_MODEL.get(prov, '-')} ({prov})")
+        print("Jawaban:", call_ai("Jawab singkat.", "Balas dengan satu kata: siap"))
     else:
         print(__doc__)

@@ -78,9 +78,15 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 if(window.Chart){Chart.defaults.color=css('--muted');Chart.defaults.borderColor=css('--edge');
 Chart.defaults.font.family='Manrope, system-ui';Chart.defaults.font.size=11;Chart.defaults.plugins.legend.display=false;
 Object.assign(Chart.defaults.plugins.tooltip,{backgroundColor:css('--ink-2'),borderColor:css('--edge-2'),borderWidth:1,titleColor:css('--text'),bodyColor:css('--text'),padding:10,cornerRadius:10});
-if(matchMedia('(prefers-reduced-motion: reduce)').matches)Chart.defaults.animation=false;}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)Chart.defaults.animation=false;
+else if(matchMedia('(max-width: 999px)').matches)Chart.defaults.animation.duration=350;}
 function grad(ctx,color){const c=ctx.chart.ctx,a=ctx.chart.chartArea;if(!a)return color;const g=c.createLinearGradient(0,a.bottom,0,a.top);g.addColorStop(0,color+'55');g.addColorStop(1,color);return g}
 </script>
 {% block scripts %}{% endblock %}
+<script type="speculationrules">
+{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/logout"}},
+  {"not": {"href_matches": "/*.pdf"}}, {"not": {"href_matches": "/*/csv"}}, {"not": {"href_matches": "/login*"}}]},
+  "eagerness": "moderate"}]}
+</script>
 </body>
 </html>

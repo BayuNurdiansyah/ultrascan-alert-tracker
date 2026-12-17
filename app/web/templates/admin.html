@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Kelola · Ultrascan{% endblock %}
 {% block main %}
-<div class="page-head"><h1>Kelola sistem</h1></div>
+{{ ui.head('settings', 'Kelola sistem', 'Input sinyal, akun member, pengaturan channel, dan aturan tiap jenis sinyal.') }}
 
 <div class="admin-grid">
   <section class="glass" id="input"><div class="hd">{{ icon('plus') }}<h2>Input sinyal manual</h2></div>

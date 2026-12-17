@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Screener saham · Ultrascan{% endblock %}
 {% set HARI = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'] %}
 {% set BLN = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'] %}
 {% block main %}
-<div class="page-head"><h1>Screener saham</h1>
-  {% if tanggal %}<span class="faint" style="font-size:13px">Data penutupan {{ HARI[tanggal.weekday()] }}, {{ tanggal.day }} {{ BLN[tanggal.month] }} {{ tanggal.year }}</span>{% endif %}</div>
+{% call ui.head('filter', 'Screener saham', 'Saham yang memenuhi kriteria teknikal di penutupan terakhir, untuk persiapan trading besok.') %}
+  {% if tanggal %}<span class="pill">{{ icon('calendar') }} {{ HARI[tanggal.weekday()] }}, {{ tanggal.day }} {{ BLN[tanggal.month] }} {{ tanggal.year }}</span>{% endif %}
+{% endcall %}
 
 {% if not res %}
 <section class="glass"><div class="bd"><div class="lock">Screener diperbarui setiap hari bursa setelah penutupan. Hasil pertama akan tampil di sini.</div></div></section>

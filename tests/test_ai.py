@@ -167,8 +167,8 @@ def test_panggilan_openai_dan_gemini_bentuk_request():
     c = httpx.Client(transport=httpx.MockTransport(handler))
     assert ai.call_ai("sys", "p", provider="openai", api_key="k", client=c) == "halo"
     assert seen[0].headers["authorization"] == "Bearer k" and json.loads(seen[0].content)["model"] == "gpt-5.4-mini"
-    assert ai.call_ai("sys", "p", provider="gemini", api_key="g", client=c) == "hai"
-    assert seen[1].headers["x-goog-api-key"] == "g" and "gemini-2.5-flash:generateContent" in str(seen[1].url)
+    assert ai.call_ai("sys", "p", provider="gemini", api_key="g", model="gemini-x-flash", client=c) == "hai"
+    assert seen[1].headers["x-goog-api-key"] == "g" and "gemini-x-flash:generateContent" in str(seen[1].url)
     with pytest.raises(RuntimeError):
         ai.call_ai("sys", "p", provider="gemini", api_key="")
 
@@ -182,3 +182,22 @@ def test_periode_laporan():
     assert (m.start, m.end) == (date(2026, 2, 1), date(2026, 2, 28)) and m.label == "Februari 2026"
     assert parse_period("bulan", "2026-12").end == date(2026, 12, 31)
     assert week_of(date(2026, 12, 30)).label == "28 Desember 2026 - 3 Januari 2027"
+
+
+def test_pilih_model_gemini_flash_stabil_terbaru():
+    ai._gemini_cache.clear()
+
+    def handler(req):
+        if req.url.path.endswith("/models"):
+            names = ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.10-flash", "gemini-3.6-flash-lite",
+                     "gemini-4.0-flash-preview-tts", "gemini-3.6-pro"]
+            return httpx.Response(200, json={"models": [{"name": f"models/{n}", "supportedGenerationMethods":
+                                                          ["generateContent"]} for n in names]})
+        assert "gemini-3.10-flash:generateContent" in str(req.url)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "siap"}]}}]})
+
+    c = httpx.Client(transport=httpx.MockTransport(handler))
+    assert ai.call_ai("s", "p", provider="gemini", api_key="k", client=c) == "siap"
+    ai._gemini_cache.clear()
+    bad = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    assert ai.resolve_gemini_model("k", bad) == "gemini-flash-latest"

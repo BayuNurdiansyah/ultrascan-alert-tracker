@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Backtest pola · Ultrascan{% endblock %}
 {% macro num(v, suf='%', nd=0) %}{% if v is none %}-{% else %}{{ ('%.' ~ nd ~ 'f') | format(v) | replace('.', ',') }}{{ suf }}{% endif %}{% endmacro %}
 {% macro hari(v) %}{% if v is none %}-{% else %}H+{{ ('%g' | format(v)) | replace('.', ',') }}{% endif %}{% endmacro %}
 {% block main %}
-<div class="page-head"><h1>Backtest pola</h1>
-  <span class="faint" style="font-size:13px">{{ n_all }} alert selesai dengan kondisi lengkap</span></div>
+{% call ui.head('activity', 'Backtest pola', 'Seberapa sering alert rebound ke target, berapa lama, dan seberapa dalam turunnya dulu.') %}
+  <span class="pill">{{ n_all }} alert selesai</span>
+{% endcall %}
 
 {% if not n_all %}
 <section class="glass"><div class="bd"><div class="lock">Belum ada data backtest. Kondisi alert dihitung otomatis tiap malam jam 19.30{% if role == 'admin' %}, atau jalankan <code>python -m app.backtest hitung</code> di server{% endif %}.</div></div></section>

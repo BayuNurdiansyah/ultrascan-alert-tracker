@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}Video member · Ultrascan{% endblock %}
 {% block main %}
-<div class="page-head"><h1>Video member</h1>
-  {% if member %}<span class="faint" style="font-size:13px">{{ vids|length }} video</span>{% endif %}</div>
+{% call ui.head('play-circle', 'Video member', 'Materi belajar khusus member Ultrascan.') %}
+  {% if member %}<span class="pill">{{ vids|length }} video</span>{% endif %}
+{% endcall %}
 
 {% if not member %}
 <section class="glass vid-gate">
