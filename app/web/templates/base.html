@@ -18,6 +18,7 @@
     {% for c in channels %}
     <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio' if c.slug == 'bot-1' else 'list') }} {{ c.name }}</a>
     {% endfor %}
+    <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }} Video member</a>
     {% if role == 'admin' %}
     <div class="group">Admin</div>
     <a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }} Kelola sistem</a>
@@ -47,6 +48,7 @@
 <nav class="bottom-nav">
   <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('radio') }}Alert</a>
   <a href="/channel/bot-2" class="{{ 'on' if ch and ch.slug == 'bot-2' else '' }}">{{ icon('list') }}Manual</a>
+  <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }}Video</a>
   {% if role == 'admin' %}<a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }}Kelola</a>
   {% else %}<a href="{{ path }}#analisa">{{ icon('chart-column') }}Analisa</a>{% endif %}
   {% if role == 'umum' %}<a href="/login?next={{ path }}">{{ icon('log-in') }}Masuk</a>

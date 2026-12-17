@@ -23,10 +23,11 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import auth
 from app.config import settings
 from app.db import SessionLocal, init_db
-from app.models import Channel, Signal, SignalProfile
+from app.models import Channel, Signal, SignalProfile, Video
 from app.parser import ParsedEntry, ParsedSignal, _clean_signal_name, family_of, parse_message
 from app.service import ingest
 from app.tracker import tp_price
+from app.web.video import youtube_id
 from app.web.stats import WIB, Filter, analysis, local, query_signals, sort_rows, summary
 
 log = logging.getLogger("web")
@@ -503,6 +504,85 @@ def admin_signal_delete(request: Request, sid: int, csrf: str = Form("")):
         s.commit()
     flash(request, f"Sinyal {label} dihapus.")
     return RedirectResponse(f"/channel/{slug}", status_code=303)
+
+
+# ---------- video member ----------
+def _videos(s) -> list[Video]:
+    return list(s.scalars(select(Video).order_by(Video.position, Video.id)))
+
+
+@app.get("/video", response_class=HTMLResponse)
+def video_page(request: Request, v: int | None = None):
+    role = role_of(request)
+    with SessionLocal() as s:
+        vids = _videos(s)
+        cur = next((x for x in vids if x.id == v), vids[0] if vids else None)
+        if v is not None and (cur is None or cur.id != v):
+            raise HTTPException(404)
+        # Pengunjung umum hanya melihat judul; ID YouTube tidak dikirim ke browser mereka
+        member = role in ("admin", "member")
+        return render(request, "video.html", vids=vids, cur=cur, member=member,
+                      edit=s.get(Video, int(request.query_params["ubah"])) if role == "admin"
+                      and request.query_params.get("ubah", "").isdigit() else None)
+
+
+def _video_form(title: str, url: str) -> tuple[str, str]:
+    title = title.strip()
+    vid = youtube_id(url)
+    if not title:
+        raise HTTPException(400, "Judul video wajib diisi.")
+    if not vid:
+        raise HTTPException(400, "Link YouTube tidak dikenali. Tempel link videonya, contoh https://youtu.be/xxxxxxxxxxx")
+    return title[:150], vid
+
+
+@app.post("/admin/video/baru")
+def admin_video_new(request: Request, csrf: str = Form(""), title: str = Form(""), url: str = Form(""),
+                    description: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    title, vid = _video_form(title, url)
+    with SessionLocal() as s:
+        last = max((x.position for x in _videos(s)), default=0)
+        row = Video(title=title, youtube_id=vid, description=description.strip() or None, position=last + 1,
+                    created_at=datetime.now(WIB))
+        s.add(row)
+        s.commit()
+        new_id = row.id
+    flash(request, f"Video \"{title}\" ditambahkan.")
+    return RedirectResponse(f"/video?v={new_id}", status_code=303)
+
+
+@app.post("/admin/video/{vid_id}/edit")
+def admin_video_edit(request: Request, vid_id: int, csrf: str = Form(""), title: str = Form(""),
+                     url: str = Form(""), description: str = Form(""), position: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    title, vid = _video_form(title, url)
+    with SessionLocal() as s:
+        row = s.get(Video, vid_id)
+        if not row:
+            raise HTTPException(404)
+        row.title, row.youtube_id, row.description = title, vid, description.strip() or None
+        if position.strip().lstrip("-").isdigit():
+            row.position = int(position)
+        s.commit()
+    flash(request, "Video diperbarui.")
+    return RedirectResponse(f"/video?v={vid_id}", status_code=303)
+
+
+@app.post("/admin/video/{vid_id}/hapus")
+def admin_video_delete(request: Request, vid_id: int, csrf: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    with SessionLocal() as s:
+        row = s.get(Video, vid_id)
+        if not row:
+            raise HTTPException(404)
+        s.delete(row)
+        s.commit()
+    flash(request, "Video dihapus dari halaman member. Video di YouTube tidak ikut terhapus.")
+    return RedirectResponse("/video", status_code=303)
 
 
 @app.exception_handler(HTTPException)

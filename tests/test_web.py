@@ -122,3 +122,34 @@ def test_analisa_ai_tampil_untuk_member_terkunci_untuk_umum(monkeypatch):
     assert "RAHASIA" not in html and "Golden cross" not in html and "khusus member" in html
     html = _with_ai(monkeypatch, "admin").get("/sinyal/1").text
     assert "Analisa ulang" in html and "datasaham" in html
+
+
+def test_link_youtube_dikenali():
+    from app.web.video import youtube_id
+    vid = "dQw4w9WgXcQ"
+    for u in [vid, f"https://youtu.be/{vid}?si=abc", f"https://www.youtube.com/watch?v={vid}&t=10",
+              f"youtube.com/shorts/{vid}", f"https://m.youtube.com/watch?v={vid}", f"https://www.youtube.com/live/{vid}",
+              f"https://www.youtube-nocookie.com/embed/{vid}"]:
+        assert youtube_id(u) == vid, u
+    for u in ["", "https://vimeo.com/123", "https://youtube.com/watch?v=pendek", "https://evil.com/watch?v=" + vid]:
+        assert youtube_id(u) is None, u
+
+
+def test_video_hanya_diputar_member(monkeypatch):
+    c = _client(monkeypatch, "admin")
+    from app.web import main as m
+    csrf = c.get("/video").text.split('name="csrf" value="')[1].split('"')[0]
+    r = c.post("/admin/video/baru", data={"csrf": csrf, "title": "Cara baca alert", "url": "https://youtu.be/dQw4w9WgXcQ",
+                                          "description": "Materi 1"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "youtube-nocookie.com/embed/dQw4w9WgXcQ" in c.get("/video").text
+    bad = c.post("/admin/video/baru", data={"csrf": csrf, "title": "x", "url": "https://vimeo.com/1"})
+    assert bad.status_code == 400
+    monkeypatch.setattr(m, "role_of", lambda r: "umum")
+    html = c.get("/video").text
+    assert "Cara baca alert" in html and "dQw4w9WgXcQ" not in html and "khusus member" in html
+    assert c.post("/admin/video/1/hapus", data={"csrf": csrf}, follow_redirects=False).headers["location"].startswith("/login")
+    monkeypatch.setattr(m, "role_of", lambda r: "member")
+    html = c.get("/video?v=1").text
+    assert "dQw4w9WgXcQ" in html and "Tambah video" not in html
+    assert c.get("/video?v=99").status_code == 404

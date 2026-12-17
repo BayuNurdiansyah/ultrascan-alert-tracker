@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Video member · Ultrascan{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Video member</h1>
+  <span class="faint" style="font-size:13px">{{ vids|length }} video</span></div>
+
+{% if not vids %}
+<section class="glass"><div class="bd"><div class="lock">Belum ada video.{% if role == 'admin' %} Tambahkan video pertama lewat formulir di bawah.{% endif %}</div></div></section>
+{% else %}
+<div class="vid-layout">
+  <section class="glass vid-main">
+    {% if member %}
+    <div class="vid-frame"><iframe src="https://www.youtube-nocookie.com/embed/{{ cur.youtube_id }}?rel=0&modestbranding=1&playsinline=1"
+      title="{{ cur.title }}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    {% else %}
+    <div class="vid-frame vid-locked">{{ icon('lock') }}
+      <b>Video ini khusus member</b>
+      <a class="btn sm" href="/login?next=/video{{ '?v=%d' % cur.id if cur }}">{{ icon('log-in') }} Masuk member</a></div>
+    {% endif %}
+    <div class="bd">
+      <h2 class="vid-title">{{ cur.title }}</h2>
+      {% if cur.description %}<p class="vid-desc">{{ cur.description }}</p>{% endif %}
+      {% if role == 'admin' %}<div class="actions" style="margin-top:10px">
+        <a class="btn ghost sm" href="/video?v={{ cur.id }}&ubah={{ cur.id }}#kelola-video">{{ icon('pencil') }} Ubah</a></div>{% endif %}
+    </div>
+  </section>
+
+  <section class="glass vid-list"><div class="hd"><h2>Daftar video</h2></div>
+    <div class="bd" style="padding:8px">
+      {% for x in vids %}
+      <a class="vid-item {{ 'on' if x.id == cur.id }}" href="/video?v={{ x.id }}">
+        <span class="vid-thumb">{% if member %}<img src="https://i.ytimg.com/vi/{{ x.youtube_id }}/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+          <i>{{ icon('play-circle' if member else 'lock') }}</i></span>
+        <span class="vid-meta"><b>{{ x.title }}</b>{% if x.description %}<small>{{ x.description|truncate(70) }}</small>{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div></section>
+</div>
+{% endif %}
+
+{% if role == 'admin' %}{% set e = edit %}
+<section class="glass" id="kelola-video" style="margin-top:14px"><div class="hd">{{ icon('pencil' if e else 'plus') }}<h2>{{ 'Ubah video' if e else 'Tambah video' }}</h2></div>
+  <div class="bd">
+    <form method="post" action="{{ '/admin/video/%d/edit' % e.id if e else '/admin/video/baru' }}" class="form-grid">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="f full">Judul<input name="title" maxlength="150" value="{{ e.title if e else '' }}" required></label>
+      <label class="f full">Link YouTube<input name="url" value="{{ 'https://youtu.be/' ~ e.youtube_id if e else '' }}" placeholder="https://youtu.be/..." required></label>
+      <label class="f full">Keterangan<textarea name="description" style="min-height:70px">{{ e.description or '' if e else '' }}</textarea></label>
+      {% if e %}<label class="f">Urutan<input name="position" inputmode="numeric" value="{{ e.position }}"></label>{% endif %}
+      <div class="full actions"><button class="btn">{{ icon('save') }} {{ 'Simpan perubahan' if e else 'Tambah video' }}</button>
+        {% if e %}<a class="btn ghost" href="/video?v={{ e.id }}">Batal</a>{% endif %}</div>
+    </form>
+    {% if e %}
+    <form method="post" action="/admin/video/{{ e.id }}/hapus" style="margin-top:10px" onsubmit="return confirm('Hapus video ini dari halaman member?')">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm">{{ icon('trash-2') }} Hapus video</button></form>
+    {% endif %}
+    <p class="faint" style="font-size:12px;margin:10px 0 0">Upload video ke YouTube dengan visibilitas <b>Unlisted</b> (bukan Private), lalu tempel link-nya di sini. Video hanya diputar di halaman ini untuk member yang login.</p>
+  </div></section>
+{% endif %}
+{% endblock %}
