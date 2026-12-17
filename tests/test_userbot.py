@@ -60,3 +60,26 @@ def test_samaran_banyak_emiten_satu_pesan():
     ch = Channel(slug="bot-1", name="x", mode="track", forward_to="-1001", forward_style="samaran")
     act = build_action(ch, DSI.replace("/PICO:133", "/PICO:133, /BUMI:1.250"), NOW)
     assert "PICO  133" in act.forward_text and "BUMI  1.250" in act.forward_text
+
+
+def test_sumber_dan_tujuan_tidak_boleh_sama(monkeypatch):
+    import pytest
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    import app.userbot as ub
+    from app.db import init_db
+    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    init_db(eng)
+    SL = sessionmaker(bind=eng)
+    monkeypatch.setattr(ub, "SessionLocal", SL)
+    monkeypatch.setattr(ub, "init_db", lambda: None)
+    monkeypatch.setattr(ub, "show", lambda: None)
+    ub.set_channel("bot-1", ["source=-1001"])
+    with pytest.raises(SystemExit):
+        ub.set_channel("bot-1", ["to=-1001"])
+    ub.set_channel("bot-1", ["to=-1002"])
+    with SL() as s:
+        from app.models import Channel
+        ch = s.scalar(select(Channel).where(Channel.slug == "bot-1"))
+        assert (ch.source_chat, ch.forward_to) == ("-1001", "-1002")

@@ -137,11 +137,18 @@ def _peer(value: str):
     return int(v) if v.lstrip("-").isdigit() else v
 
 
+# Pesan yang dikirim userbot sendiri: (chat_id, message_id). Diabaikan kalau muncul lagi sebagai pesan masuk.
+_SENT: set[tuple[int, int]] = set()
+
+
 async def _send_with_retry(client, to, text: str):
     from telethon.errors import FloodWaitError
     for _ in range(3):
         try:
-            await client.send_message(_peer(to), text, link_preview=False)
+            m = await client.send_message(_peer(to), text, link_preview=False)
+            if len(_SENT) > 5000:
+                _SENT.clear()
+            _SENT.add((m.chat_id, m.id))
             return
         except FloodWaitError as e:
             log.warning("Dibatasi Telegram, tunggu %s detik", e.seconds)
@@ -179,6 +186,10 @@ async def run() -> None:
         client = clients.get(ch.session_name)
         if client is None:
             continue
+        if ch.forward_to and str(ch.forward_to).strip() == str(ch.source_chat).strip():
+            log.error("Channel %s: sumber dan tujuan sama (%s), dilewati. Ganti tujuan dengan: "
+                      "python -m app.userbot set %s to=ID_TUJUAN", ch.slug, ch.source_chat, ch.slug)
+            continue
         if ch.mode == "forward" and not ch.forward_to:
             log.warning("Channel %s mode forward tanpa tujuan, dilewati", ch.slug)
             continue
@@ -192,6 +203,8 @@ async def run() -> None:
 
         def make_handler(channel_id: int, cl, forward_to: str | None):
             async def handler(event):
+                if event.out and (event.chat_id, event.id) in _SENT:
+                    return       # pesan hasil terusan sendiri, jangan diproses lagi
                 received = event.message.date.astimezone(WIB)
                 act = await asyncio.to_thread(handle_message, channel_id, event.raw_text, received, event.id)
                 if act.forward_text and forward_to:
@@ -241,6 +254,9 @@ def set_channel(slug: str, pairs: list[str]) -> None:
                 sys.exit(f"Kunci tidak dikenal: {k}. Pilihan: {', '.join(fields)}")
             if k == "format" and v not in ("asli", "samaran"):
                 sys.exit("format harus asli atau samaran")
+            other = ch.forward_to if k == "source" else ch.source_chat if k == "to" else None
+            if v and other and v.strip() == str(other).strip():
+                sys.exit("Sumber dan tujuan tidak boleh sama: pesan akan dikirim balik ke channel sumber.")
             setattr(ch, fields[k], int(v) if k == "delay" else (v or None))
         s.commit()
     show()
