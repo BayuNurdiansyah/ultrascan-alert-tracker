@@ -469,3 +469,20 @@ td small { display: block; font-size: 12px; color: var(--faint); margin-top: 3px
 .rep-item .i { color: var(--muted); }
 .rep-item b { font-weight: 600; }
 .rep-item small.run { margin-left: 8px; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--amber-bg); color: var(--amber); }
+
+/* ---------- backtest ---------- */
+.bt-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.bt-facts .fact small { display: block; font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+.bt-table th.r, .bt-table td.r { text-align: right; }
+.bt-table tr.thin td { opacity: .55; }
+.bt-table td .wr { display: inline-block; vertical-align: middle; width: 70px; height: 6px; border-radius: 99px; background: var(--edge-2); margin-right: 8px; overflow: hidden; }
+.bt-table td .wr i { display: block; height: 100%; background: var(--up); border-radius: inherit; }
+@media (max-width: 600px) { .bt-table td .wr, .bt-table .opt { display: none; } .bt-table td, .bt-table th { padding-left: 8px; padding-right: 8px; } }
+
+.pola { margin: 0 0 14px; padding: 12px; border-radius: 12px; border: 1px solid var(--edge-2); background: var(--glass-2); display: grid; gap: 8px; }
+.pola > span { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.pola > span a { text-decoration: underline; }
+.pola-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pola-row b { display: block; font: 700 20px/1.1 var(--display); }
+.pola-row small { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; }
+@media (max-width: 420px) { .pola-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

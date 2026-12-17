@@ -109,7 +109,7 @@ def test_analisa_pakai_ai_dan_timeframe_juknis(s):
         seen["prompt"] = prompt
         return "Kondisi: **tren naik**\nStop loss: 199"
 
-    assert ai.analyze_group(s, sig, candles_fn=fake_candles, ai_fn=fake_ai) == "ai"
+    assert ai.analyze_group(s, sig, candles_fn=fake_candles, ai_fn=fake_ai, daily_fn=lambda *a: []) == "ai"
     assert seen["tf"] == "15m" and seen["cutoff"].strftime("%H:%M") == "09:46"
     assert '"stop_loss_saran": 199' in seen["prompt"] and "Haka max 2 tik" in seen["prompt"]
     assert sig.ai_analysis == "Kondisi: **tren naik**\nStop loss: 199".replace("**", "")
@@ -122,7 +122,8 @@ def test_ai_gagal_tetap_ada_analisa_aturan(s):
     def boom(system, prompt):
         raise RuntimeError("kuota habis")
 
-    src = ai.analyze_group(s, sig, candles_fn=lambda *a: candles(list(range(140, 210))), ai_fn=boom)
+    src = ai.analyze_group(s, sig, candles_fn=lambda *a: candles(list(range(140, 210))), ai_fn=boom,
+                            daily_fn=lambda *a: [])
     assert src == "aturan"
     assert "Stop loss di MA20 sekitar 199" in sig.ai_analysis and "Juknis:" in sig.ai_analysis
 
@@ -132,7 +133,7 @@ def test_bow_dianalisa_sekali_untuk_semua_level(s):
                    datetime(2026, 12, 17, 9, 0, tzinfo=WIB))
     calls = []
     ai.analyze_group(s, sigs[0], candles_fn=lambda st, tf, c: calls.append(tf) or candles([95.0] * 70, minutes=1440),
-                     ai_fn=lambda a, b: "ok")
+                     ai_fn=lambda a, b: "ok", daily_fn=lambda *a: [])
     assert calls == ["1d"] and all(x.ai_analysis == "ok" for x in sigs)
 
 
@@ -150,7 +151,7 @@ def test_antrian_pending(s):
 def test_data_kurang_tidak_menyimpan(s):
     sig = _signal(s, ALERT, datetime(2026, 12, 17, 9, 46, 40, tzinfo=WIB))[0]
     with pytest.raises(ai.DataKurang):
-        ai.analyze_group(s, sig, candles_fn=lambda *a: [], ai_fn=lambda a, b: "x")
+        ai.analyze_group(s, sig, candles_fn=lambda *a: [], ai_fn=lambda a, b: "x", daily_fn=lambda *a: [])
     assert sig.ai_at is None
 
 

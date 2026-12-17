@@ -82,6 +82,7 @@ class Signal(Base):
     ai_analysis: Mapped[str | None] = mapped_column(Text)
     ai_data: Mapped[str | None] = mapped_column(Text)                  # JSON indikator + statistik
     ai_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bt_features: Mapped[str | None] = mapped_column(Text)              # JSON kondisi harian saat alert (backtest)
 
     channel: Mapped[Channel] = relationship(back_populates="signals")
     days: Mapped[list[SignalDay]] = relationship(back_populates="signal", cascade="all, delete-orphan",

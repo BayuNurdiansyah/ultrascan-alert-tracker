@@ -506,6 +506,26 @@ def admin_signal_delete(request: Request, sid: int, csrf: str = Form("")):
     return RedirectResponse(f"/channel/{slug}", status_code=303)
 
 
+# ---------- backtest ----------
+@app.get("/backtest", response_class=HTMLResponse)
+def backtest_page(request: Request, jenis: str = "", dim: str = "ma20"):
+    if role_of(request) not in ("admin", "member"):
+        raise HTTPException(403)
+    from app import backtest as bt
+    if dim not in bt.DIMENSIONS:
+        dim = "ma20"
+    with SessionLocal() as s:
+        rows = bt.dataset(s)
+        pending = s.query(Signal).filter(Signal.bt_features.is_(None)).count()
+    names = sorted({r[0].signal_name for r in rows})
+    jenis = jenis if jenis in names else ""
+    sel = [r for r in rows if not jenis or r[0].signal_name == jenis]
+    total = bt.stats([r[2] for r in sel]).to_dict()
+    return render(request, "backtest.html", per=bt.per_signal(rows), names=names, jenis=jenis, dim=dim,
+                  dims=bt.DIMENSIONS, brk=bt.breakdown(rows, dim, jenis or None), total=total, n_all=len(rows),
+                  pending=pending, min_sample=bt.MIN_SAMPLE)
+
+
 # ---------- laporan PDF ----------
 @app.get("/laporan", response_class=HTMLResponse)
 def report_page(request: Request, channel: str = "bot-1"):

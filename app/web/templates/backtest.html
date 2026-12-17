@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Backtest pola · Ultrascan{% endblock %}
+{% macro num(v, suf='%', nd=0) %}{% if v is none %}-{% else %}{{ ('%.' ~ nd ~ 'f') | format(v) | replace('.', ',') }}{{ suf }}{% endif %}{% endmacro %}
+{% macro hari(v) %}{% if v is none %}-{% else %}H+{{ ('%g' | format(v)) | replace('.', ',') }}{% endif %}{% endmacro %}
+{% block main %}
+<div class="page-head"><h1>Backtest pola</h1>
+  <span class="faint" style="font-size:13px">{{ n_all }} alert selesai dengan kondisi lengkap</span></div>
+
+{% if not n_all %}
+<section class="glass"><div class="bd"><div class="lock">Belum ada data backtest. Kondisi alert dihitung otomatis tiap malam jam 19.30{% if role == 'admin' %}, atau jalankan <code>python -m app.backtest hitung</code> di server{% endif %}.</div></div></section>
+{% else %}
+<section class="glass"><div class="hd">{{ icon('target') }}<h2>{{ jenis or 'Semua jenis sinyal' }}</h2></div>
+  <div class="bd">
+    <form class="bt-filter" method="get">
+      <label class="f">Jenis sinyal<select name="jenis" onchange="this.form.submit()"><option value="">Semua</option>
+        {% for n in names %}<option {{ 'selected' if n == jenis }}>{{ n }}</option>{% endfor %}</select></label>
+      <label class="f">Kelompokkan menurut<select name="dim" onchange="this.form.submit()">
+        {% for k, d in dims.items() %}<option value="{{ k }}" {{ 'selected' if k == dim }}>{{ d[0] }}</option>{% endfor %}</select></label>
+      <noscript><button class="btn sm">Terapkan</button></noscript>
+    </form>
+    <div class="facts bt-facts">
+      <div class="fact"><span>Rebound ke target</span><b class="up">{{ num(total.winrate, '%', 1) }}</b><small>{{ total.win }} dari {{ total.n }} alert</small></div>
+      <div class="fact"><span>Median sampai target</span><b>{{ hari(total.hari_median) }}</b><small>75% kena sebelum {{ hari(total.hari_p75) }}</small></div>
+      <div class="fact"><span>Perlu hold 3 hari+</span><b>{{ num(total.hold_pct) }}</b><small>dari yang rebound</small></div>
+      <div class="fact"><span>Turun dulu sebelum naik</span><b class="down">{{ num(total.dd_median, '%', 1) }}</b><small>median, yang rebound</small></div>
+    </div>
+  </div></section>
+
+<section class="glass" style="margin-top:14px"><div class="hd">{{ icon('chart-column') }}<h2>{{ dims[dim][0] }} saat alert</h2></div>
+  <div class="bd" style="padding:6px 0 4px"><div class="tbl-wrap"><table class="bt-table">
+    <thead><tr><th>Kondisi</th><th class="r">Alert</th><th>Rebound</th><th class="r">Median hari</th><th class="r">Hold 3 hari+</th><th class="r">Turun sebelum naik</th><th class="r opt">Turun jika gagal</th></tr></thead>
+    <tbody>{% for b in brk %}
+      <tr class="{{ '' if b.cukup else 'thin' }}"><td>{{ b.label }}{% if not b.cukup %} <small class="faint">data sedikit</small>{% endif %}</td>
+        <td class="r num">{{ b.n }}</td>
+        <td><div class="wr"><i style="width:{{ b.winrate or 0 }}%"></i></div><span class="num">{{ num(b.winrate, '%', 1) }}</span></td>
+        <td class="r num">{{ hari(b.hari_median) }}</td><td class="r num">{{ num(b.hold_pct) }}</td>
+        <td class="r num down">{{ num(b.dd_median, '%', 1) }}</td><td class="r num down opt">{{ num(b.dd_lose, '%', 1) }}</td></tr>
+    {% endfor %}</tbody></table></div></div></section>
+
+<section class="glass" style="margin-top:14px"><div class="hd">{{ icon('list') }}<h2>Per jenis sinyal</h2></div>
+  <div class="bd" style="padding:6px 0 4px"><div class="tbl-wrap"><table class="bt-table">
+    <thead><tr><th>Jenis</th><th class="r">Alert</th><th>Rebound</th><th class="r">Median hari</th><th class="r opt">H1</th><th class="r">Hold 3 hari+</th><th class="r">Turun sebelum naik</th></tr></thead>
+    <tbody>{% for r in per %}
+      <tr class="link {{ '' if r.cukup else 'thin' }}" onclick="location='/backtest?jenis={{ r.nama|urlencode }}&dim={{ dim }}'">
+        <td><b>{{ r.nama }}</b></td><td class="r num">{{ r.n }}</td>
+        <td><div class="wr"><i style="width:{{ r.winrate or 0 }}%"></i></div><span class="num">{{ num(r.winrate, '%', 1) }}</span></td>
+        <td class="r num">{{ hari(r.hari_median) }}</td><td class="r num opt">{{ num(r.h1_pct) }}</td><td class="r num">{{ num(r.hold_pct) }}</td>
+        <td class="r num down">{{ num(r.dd_median, '%', 1) }}</td></tr>
+    {% endfor %}</tbody></table></div></div></section>
+{% endif %}
+<p class="faint" style="font-size:12px;margin:12px 2px 0">Rebound: harga menyentuh target dalam 30 hari. Kondisi diambil dari candle harian sebelum alert. Baris dengan kurang dari {{ min_sample }} alert ditandai data sedikit dan belum layak disimpulkan. Hasil ini peluang historis, bukan kepastian.{% if pending and role == 'admin' %} {{ pending }} alert belum dihitung kondisinya.{% endif %}</p>
+{% endblock %}

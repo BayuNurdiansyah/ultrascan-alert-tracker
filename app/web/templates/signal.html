@@ -65,6 +65,20 @@
               {% if k.sl_saran %}<b class="down">{{ rp(k.sl_saran) }}</b><em>{{ k.sl_dasar }}, {{ pct((k.sl_saran / sig.entry_price - 1) * 100) }} dari harga sinyal</em>
               {% else %}<b>-</b><em>MA20 dan MA60 di atas harga sinyal</em>{% endif %}</div>
           </div>
+          {% if ai.pola %}{% set pl = ai.pola %}
+          <div class="pola {{ '' if pl.cukup else 'thin' }}">
+            <span>Pola serupa di masa lalu <a href="/backtest?jenis={{ sig.signal_name|urlencode }}">lihat backtest</a></span>
+            {% if pl.cukup %}
+            <div class="pola-row">
+              <div><b class="up">{{ ('%.0f' % pl.winrate) }}%</b><small>rebound ke target</small></div>
+              <div><b>{{ ('H+%g' % pl.hari_median).replace('.', ',') if pl.hari_median is not none else '-' }}</b><small>median sampai target</small></div>
+              <div><b>{{ ('%.0f%%' % pl.hold_pct) if pl.hold_pct is not none else '-' }}</b><small>perlu hold 3 hari+</small></div>
+              <div><b class="down">{{ ('%.1f%%' % pl.dd_median).replace('.', ',') if pl.dd_median is not none else '-' }}</b><small>turun dulu sebelum naik</small></div>
+            </div>
+            <small class="faint">Dari {{ pl.n }} alert dengan {{ pl.dasar }}.</small>
+            {% else %}<small class="faint">Baru {{ pl.n }} alert serupa yang selesai, belum cukup untuk disimpulkan.</small>{% endif %}
+          </div>
+          {% endif %}
           {% endif %}
           {% if sig.ai_analysis %}<div class="ai">{% for ln in sig.ai_analysis.split('\n') if ln.strip() %}{% set head, sep, rest = ln.partition(':') %}
             <p>{% if sep and head|length <= 12 %}<b>{{ head }}</b>{{ rest }}{% else %}{{ ln }}{% endif %}</p>{% endfor %}</div>

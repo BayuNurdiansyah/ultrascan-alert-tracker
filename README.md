@@ -65,6 +65,18 @@ python -m app.ai jalan        # analisa sinyal yang belum dianalisa
 python -m app.ai sinyal 123   # analisa ulang satu sinyal (juga ada tombolnya di halaman sinyal untuk admin)
 ```
 
+## Backtest pola
+
+Dari semua alert yang sudah selesai (WIN/LOSE, termasuk data migrasi), dihitung persen rebound ke target,
+median hari sampai target, persen yang perlu hold 3 hari atau lebih, dan turun terdalam sebelum naik,
+dikelompokkan per jenis sinyal dan kondisi harian saat alert (MA20, tren MA20/MA60, MFI, MACD, volume, jam).
+Hasilnya tampil di halaman Backtest pola dan dipakai AI saat menganalisa alert baru.
+
+```fish
+python -m app.backtest hitung    # sekali setelah migrasi/recompute; selanjutnya otomatis tiap 19:30
+python -m app.backtest ringkas
+```
+
 ## Jalankan semua (2 terminal)
 
 ```fish

@@ -133,7 +133,23 @@ def describe(snap: Snapshot, entry: int) -> list[str]:
     return out
 
 
-def rule_text(snap: Snapshot, sig: Signal, prof: SignalProfile, stats: dict) -> str:
+def pattern_text(pola: dict | None) -> str | None:
+    if not pola:
+        return None
+    if not pola["cukup"]:
+        return f"Pola historis: baru {pola['n']} alert serupa yang selesai, data belum cukup untuk disimpulkan."
+    t = (f"Pola historis ({pola['dasar']}, {pola['n']} alert): {pola['winrate']:.0f}% rebound ke target"
+         .replace(".", ","))
+    if pola["hari_median"] is not None:
+        t += f", median H+{pola['hari_median']:g}".replace(".", ",")
+    if pola["hold_pct"]:
+        t += f", {pola['hold_pct']:.0f}% butuh hold 3 hari atau lebih"
+    if pola["dd_median"] is not None:
+        t += f", biasanya turun dulu sampai {pola['dd_median']:.1f}% sebelum naik".replace(".", ",")
+    return t + "."
+
+
+def rule_text(snap: Snapshot, sig: Signal, prof: SignalProfile, stats: dict, pola: dict | None = None) -> str:
     lines = describe(snap, sig.entry_price)
     lines.append(f"Target {_rp(sig.tp_price)} (+{(sig.tp_price / sig.entry_price - 1) * 100:.1f}%).")
     if snap.sl_saran:
@@ -141,7 +157,10 @@ def rule_text(snap: Snapshot, sig: Signal, prof: SignalProfile, stats: dict) -> 
                      f"({(snap.sl_saran / sig.entry_price - 1) * 100:.1f}%).")
     else:
         lines.append("MA20 dan MA60 berada di atas harga alert, jadi belum ada level stop loss dari MA. Pakai batas rugi pribadi.")
-    if stats["jenis_winrate"] is not None:
+    pt = pattern_text(pola)
+    if pt:
+        lines.append(pt)
+    elif stats["jenis_winrate"] is not None:
         lines.append(f"Riwayat {sig.signal_name}: win rate {stats['jenis_winrate']}% dari {stats['jenis_total']} sinyal.")
     if prof.notes:
         lines.append(f"Juknis: {prof.notes}")
@@ -155,7 +174,8 @@ SYSTEM = (
 )
 
 
-def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, levels: list[Signal]) -> str:
+def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, levels: list[Signal],
+                 pola: dict | None = None) -> str:
     t = _wib(sig.alert_time)
     data = {
         "saham": sig.stock, "jenis_sinyal": sig.signal_name, "jam_alert_wib": t.strftime("%d/%m/%Y %H:%M"),
@@ -169,17 +189,21 @@ def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, 
         "stop_loss_saran": snap.sl_saran, "stop_loss_dasar": snap.sl_dasar,
         "stop_loss_pct": snap.sl_saran and round((snap.sl_saran / levels[0].entry_price - 1) * 100, 2),
         "statistik_historis": stats,
+        "pola_backtest": pola,
     }
     return (
         f"Juknis jenis sinyal ini: {prof.notes or '-'}\n"
         f"Data (dihitung sistem, pasti benar):\n{json.dumps(data, ensure_ascii=False)}\n\n"
         "Persentase sudah dihitung (target_pct, stop_loss_pct); jangan hitung ulang.\n"
-        "Tulis analisa maksimal 120 kata dengan baris berikut, masing-masing 1-2 kalimat:\n"
+        "Tulis analisa maksimal 150 kata dengan baris berikut, masing-masing 1-2 kalimat:\n"
         "Kondisi: (tren MA, MFI, MACD, volume di TF tersebut)\n"
         "Entry: (sesuai juknis, mis. batas haka atau jam terbaik; untuk beli bertahap sebut levelnya)\n"
         "Target: (pakai target yang diberikan)\n"
         "Stop loss: (pakai stop_loss_saran; jika kosong, jelaskan MA di atas harga dan sarankan batas rugi pribadi)\n"
-        "Catatan: (risiko utama + statistik historis jika ada + pengingat cek bid offer dan running trade)\n"
+        "Pola: (dari pola_backtest: persen rebound ke target, median hari sampai target, persen yang perlu hold "
+        "3 hari atau lebih, dan turun terdalam sebelum naik. Sebut dasarnya. Jika cukup=false, katakan datanya belum "
+        "cukup dan jangan menarik kesimpulan. Jika pola_backtest kosong, tulis data pola belum tersedia)\n"
+        "Catatan: (risiko utama + pengingat cek bid offer dan running trade; ini peluang historis, bukan kepastian)\n"
         "Tanpa markdown, tanpa simbol bintang."
     )
 
@@ -221,7 +245,26 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
 
 
 # ---------- simpan ----------
-def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_ai) -> str:
+def pattern_for(s: Session, sig: Signal, daily_fn) -> dict | None:
+    """Pola historis (backtest) untuk alert ini dari kondisi harian saat alert."""
+    from app import backtest as bt
+    f = bt.load_features(sig)
+    if f is None and sig.bt_features is None:
+        t = _wib(sig.alert_time)
+        try:
+            daily = daily_fn(sig.stock, (t - bt.LOOKBACK).date(), t.date())
+        except Exception as e:
+            log.warning("Data harian %s gagal: %s", sig.stock, e)
+            return None
+        f = bt.features(daily, sig.entry_price, t)
+        sig.bt_features = json.dumps(f) if f else "{}"
+    if not f:
+        return None
+    m = bt.match(bt.dataset(s), sig.signal_name, sig.signal_family, f, before=sig.alert_time)
+    return {"kondisi": {k: f.get(k) for k in ("ma20", "tren", "mfi", "macd", "vol")}, **m}
+
+
+def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_ai, daily_fn=None) -> str:
     """Analisa satu alert. BOW (3 level) dianalisa sekali dan hasilnya dipakai untuk semua level."""
     levels = sorted(s.scalars(select(Signal).where(Signal.group_key == sig.group_key)), key=lambda r: r.level)
     first = levels[0]
@@ -234,15 +277,19 @@ def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_
     lowest = min(r.entry_price for r in levels)
     snap = snapshot(candles, lowest, tf, prof.ma_fast or 20, prof.ma_slow or 60)
     stats = history_stats(s, first)
+    if daily_fn is None:
+        from app.backtest import fetch_daily as daily_fn
+    pola = pattern_for(s, first, daily_fn)
     source = "ai"
     try:
-        text = ai_fn(SYSTEM, build_prompt(first, prof, snap, stats, levels)).replace("**", "").replace("*", "").strip()
+        text = ai_fn(SYSTEM, build_prompt(first, prof, snap, stats, levels, pola)).replace("**", "").replace("*", "").strip()
         if not text:
             raise RuntimeError("jawaban kosong")
     except Exception as e:                       # AI gagal: tetap simpan teks berbasis aturan
         log.warning("AI gagal untuk %s %s: %s", first.stock, first.signal_name, e)
-        text, source = rule_text(snap, first, prof, stats), "aturan"
-    data = json.dumps({"sumber": source, "indikator": snap.to_dict(), "statistik": stats}, ensure_ascii=False)
+        text, source = rule_text(snap, first, prof, stats, pola), "aturan"
+    data = json.dumps({"sumber": source, "indikator": snap.to_dict(), "statistik": stats, "pola": pola},
+                      ensure_ascii=False)
     now = datetime.now(WIB)
     for r in levels:
         r.ai_analysis, r.ai_data, r.ai_at = text, data, now
