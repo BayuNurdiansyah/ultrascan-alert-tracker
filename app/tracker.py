@@ -1,0 +1,143 @@
+"""Logika tracking H0-H30. Fungsi murni: input harga, output hasil. Tidak menyentuh database/jaringan."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import date, datetime
+
+
+def tick_size(price: float) -> int:
+    """Fraksi harga BEI."""
+    if price < 200:
+        return 1
+    if price < 500:
+        return 2
+    if price < 2000:
+        return 5
+    if price < 5000:
+        return 10
+    return 25
+
+
+def tp_price(entry: int, tp_pct: float) -> int:
+    """Harga target dibulatkan ke atas sesuai fraksi."""
+    raw = entry * (1 + tp_pct / 100)
+    t = tick_size(raw)
+    return int(math.ceil(raw / t) * t)
+
+
+@dataclass
+class Bar:
+    time: datetime | date   # datetime untuk intraday, date untuk harian
+    high: int
+    low: int
+    close: int
+
+
+@dataclass
+class DayResult:
+    day_index: int
+    trade_date: date
+    high: int
+    low: int
+    close: int
+
+
+@dataclass
+class TrackResult:
+    status: str                       # WAITING_ENTRY | TRACKING | WIN | LOSE | EXPIRED
+    tp_price: int
+    entry_time: datetime | date | None = None
+    h0_high: int | None = None
+    h1_high: int | None = None
+    peak_high: int | None = None
+    max_gain_pct: float | None = None
+    max_gain_day: int | None = None
+    max_drawdown_pct: float | None = None
+    tp_hit_day: int | None = None
+    days_tracked: int = 0
+    last_price: int | None = None
+    floating_pct: float | None = None
+    days: list[DayResult] = field(default_factory=list)
+
+
+def _pct(a: int, base: int) -> float:
+    return round((a - base) / base * 100, 2)
+
+
+def track(entry: int, alert_time: datetime, tp_pct: float, intraday: list[Bar], daily: list[Bar],
+          track_days: int = 30, wait_entry: bool = False, entry_wait_days: int = 5) -> TrackResult:
+    """
+    entry       : harga sinyal / harga beli level BOW
+    intraday    : candle hari alert (urut waktu), boleh kosong kalau data tidak tersedia
+    daily       : candle harian SETELAH tanggal alert (urut), H1 = elemen pertama
+    wait_entry  : True untuk BOW, sinyal baru mulai saat harga menyentuh entry
+    """
+    tp = tp_price(entry, tp_pct)
+    res = TrackResult(status="TRACKING", tp_price=tp)
+
+    # 1. Tentukan titik entry
+    after_alert = [b for b in intraday if b.time >= alert_time]
+    start_intraday: list[Bar] = after_alert
+    start_daily = daily
+    day_offset = 0  # hari ke berapa entry terjadi (0 = hari alert)
+
+    if wait_entry:
+        hit = next((i for i, b in enumerate(after_alert) if b.low <= entry), None)
+        if hit is not None:
+            res.entry_time = after_alert[hit].time
+            start_intraday = after_alert[hit:]
+        else:
+            start_intraday = []
+            d_hit = next((i for i, b in enumerate(daily) if b.low <= entry), None)
+            if d_hit is None or d_hit >= entry_wait_days:
+                waited = min(len(daily), entry_wait_days)
+                res.status = "EXPIRED" if len(daily) >= entry_wait_days else "WAITING_ENTRY"
+                res.days_tracked = waited
+                return res
+            res.entry_time = daily[d_hit].time
+            day_offset = d_hit + 1
+            start_daily = daily[d_hit + 1:]
+            # hari entry diperlakukan sebagai H0 dengan data harian
+            b = daily[d_hit]
+            start_intraday = [Bar(b.time, b.high, min(b.low, entry), b.close)]
+    else:
+        res.entry_time = alert_time
+
+    # 2. H0: sisa hari entry
+    candidates: list[tuple[int, int, int, int, date]] = []  # (day_idx, high, low, close, date)
+    if start_intraday:
+        h0 = max(b.high for b in start_intraday)
+        l0 = min(b.low for b in start_intraday)
+        c0 = start_intraday[-1].close
+        d0 = start_intraday[0].time.date() if isinstance(start_intraday[0].time, datetime) else start_intraday[0].time
+        res.h0_high = h0
+        candidates.append((0, h0, l0, c0, d0))
+
+    # 3. H1..H30
+    for i, b in enumerate(start_daily[:track_days], start=1):
+        candidates.append((i, b.high, b.low, b.close, b.time))
+    res.days = [DayResult(i, d, h, l, c) for i, h, l, c, d in candidates]
+    res.days_tracked = len(start_daily[:track_days])
+    if not candidates:
+        return res
+
+    h1 = next((c for c in candidates if c[0] == 1), None)
+    res.h1_high = h1[1] if h1 else None
+
+    best = max(candidates, key=lambda c: (c[1], -c[0]))
+    res.peak_high = best[1]
+    res.max_gain_pct = _pct(best[1], entry)
+    res.max_gain_day = best[0]
+    res.max_drawdown_pct = min(0.0, _pct(min(c[2] for c in candidates), entry))
+    res.last_price = candidates[-1][3]
+    res.floating_pct = _pct(res.last_price, entry)
+
+    hit_tp = next((c for c in candidates if c[1] >= tp), None)
+    if hit_tp:
+        res.status = "WIN"
+        res.tp_hit_day = hit_tp[0]
+    elif res.days_tracked >= track_days:
+        res.status = "LOSE"
+    _ = day_offset
+    return res
