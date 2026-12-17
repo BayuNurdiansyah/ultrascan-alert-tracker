@@ -77,6 +77,10 @@ def import_csv(s: Session, path: str) -> ImportReport:
 if __name__ == "__main__":
     from app.db import SessionLocal, init_db
 
+    import os
+
+    if len(sys.argv) < 2 or not os.path.isfile(sys.argv[1]):
+        sys.exit("Isi path file CSV-nya, contoh: python -m app.importer data/sinyal-semua-channel.csv")
     init_db()
     with SessionLocal() as session:
         r = import_csv(session, sys.argv[1])
