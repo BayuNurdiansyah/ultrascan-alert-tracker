@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Screener saham · Ultrascan{% endblock %}
+{% set HARI = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'] %}
+{% set BLN = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'] %}
+{% block main %}
+<div class="page-head"><h1>Screener saham</h1>
+  {% if tanggal %}<span class="faint" style="font-size:13px">Data penutupan {{ HARI[tanggal.weekday()] }}, {{ tanggal.day }} {{ BLN[tanggal.month] }} {{ tanggal.year }}</span>{% endif %}</div>
+
+{% if not res %}
+<section class="glass"><div class="bd"><div class="lock">Screener diperbarui setiap hari bursa setelah penutupan. Hasil pertama akan tampil di sini.</div></div></section>
+{% else %}
+<div class="chips sc-tabs">
+  {% for key, label in cats.items() %}<a href="/screener?k={{ key }}" class="{{ 'on' if key == k }}">{{ label }} <b>{{ res.hasil[key]|length }}</b></a>{% endfor %}
+</div>
+{% set rows = res.hasil[k] %}
+<section class="glass" style="margin-top:12px"><div class="hd"><h2>{{ cats[k] }}</h2>
+  <span class="faint" style="font-size:12px">{{ rows|length }} saham</span></div>
+  <div class="bd" style="padding:4px 0 6px">
+  {% if not rows %}<div class="lock" style="margin:10px 16px">Tidak ada saham yang memenuhi kriteria ini di penutupan terakhir.</div>
+  {% else %}
+  <div class="tbl-wrap"><table class="sc-table">
+    <thead><tr><th>Saham</th><th class="r">Harga</th><th class="r">Perubahan</th><th class="r hide-m">Nilai transaksi</th><th>Keterangan</th></tr></thead>
+    <tbody>{% for h in rows %}
+      <tr><td><b class="num sc-code">{{ h.stock }}</b></td>
+        <td class="r num">{{ rp(h.close) }}</td>
+        <td class="r num {{ 'up' if h.chg > 0 else 'down' if h.chg < 0 else '' }}">{{ pct(h.chg) }}</td>
+        <td class="r num hide-m">{{ ('%.1f' % h.nilai).replace('.', ',') }} M</td>
+        <td class="sc-detail">{{ h.detail }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% endif %}
+  </div></section>
+{% endif %}
+
+<p class="faint" style="font-size:12px;margin:12px 2px 0">Nilai transaksi = rata-rata harian 20 hari terakhir. Saham dengan harga di bawah Rp{{ rp(cr.min_harga if cr else 50) }} atau transaksi sepi tidak ditampilkan. Data harga dari Yahoo Finance setelah bursa tutup. Screener ini alat bantu, bukan rekomendasi beli atau jual.</p>
+
+{% if role == 'admin' %}
+<section class="glass" id="kelola-screener" style="margin-top:14px"><div class="hd">{{ icon('settings') }}<h2>Kelola screener</h2>
+  <span class="grow"></span>
+  <form method="post" action="/admin/screener/jalan"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn sm" {{ 'disabled' if running.on }}>{{ icon('refresh-cw') }} {{ 'Sedang memindai...' if running.on else 'Pindai sekarang' }}</button></form></div>
+  <div class="bd">
+    {% if res %}<p class="faint" style="font-size:12px;margin:0 0 10px">Pindaian terakhir {{ res.dibuat[:16].replace('T', ' ') }} WIB, {{ res.dipindai }} dari {{ res.total_saham }} saham punya data.{% if running.msg %} {{ running.msg }}{% endif %}</p>{% endif %}
+    <form method="post" action="/admin/screener/kriteria" class="sc-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <fieldset><legend>Saringan umum</legend>
+        <label class="f">Harga minimal (Rp)<input name="min_harga" inputmode="decimal" value="{{ cr.min_harga|int }}"></label>
+        <label class="f">Nilai transaksi minimal (juta Rp/hari)<input name="min_nilai_juta" inputmode="decimal" value="{{ cr.min_nilai_juta|int }}"></label>
+        <label class="f">Maksimal saham per kategori<input name="maks_hasil" inputmode="numeric" value="{{ cr.maks_hasil|int }}"></label></fieldset>
+      <fieldset><legend><label><input type="checkbox" name="breakout.aktif" value="1" {{ 'checked' if cr.breakout.aktif }}> Siap breakout</label></legend>
+        <label class="f">Jarak maks ke high (%)<input name="breakout.jarak_pct" inputmode="decimal" value="{{ ('%g' % cr.breakout.jarak_pct).replace('.', ',') }}"></label>
+        <label class="f">Periode high (hari)<input name="breakout.periode" inputmode="numeric" value="{{ cr.breakout.periode|int }}"></label>
+        <label class="f">Volume minimal (x rata-rata)<input name="breakout.vol_x" inputmode="decimal" value="{{ ('%g' % cr.breakout.vol_x).replace('.', ',') }}"></label></fieldset>
+      <fieldset><legend><label><input type="checkbox" name="pullback.aktif" value="1" {{ 'checked' if cr.pullback.aktif }}> Pullback ke MA20</label></legend>
+        <label class="f">Jarak maks dari MA20 (%)<input name="pullback.jarak_pct" inputmode="decimal" value="{{ ('%g' % cr.pullback.jarak_pct).replace('.', ',') }}"></label></fieldset>
+      <fieldset><legend><label><input type="checkbox" name="volume.aktif" value="1" {{ 'checked' if cr.volume.aktif }}> Volume di atas rata-rata</label></legend>
+        <label class="f">Volume minimal (x rata-rata)<input name="volume.vol_x" inputmode="decimal" value="{{ ('%g' % cr.volume.vol_x).replace('.', ',') }}"></label>
+        <label class="f chk"><input type="checkbox" name="volume.harus_naik" value="1" {{ 'checked' if cr.volume.harus_naik }}> Hanya yang harganya naik</label></fieldset>
+      <fieldset><legend><label><input type="checkbox" name="golden.aktif" value="1" {{ 'checked' if cr.golden.aktif }}> Golden cross</label></legend>
+        <label class="f">Terjadi dalam (hari)<input name="golden.dalam_hari" inputmode="numeric" value="{{ cr.golden.dalam_hari|int }}"></label></fieldset>
+      <fieldset><legend><label><input type="checkbox" name="oversold.aktif" value="1" {{ 'checked' if cr.oversold.aktif }}> Oversold mulai naik</label></legend>
+        <label class="f">MFI sempat di bawah<input name="oversold.mfi_bawah" inputmode="decimal" value="{{ cr.oversold.mfi_bawah|int }}"></label>
+        <label class="f">Dalam (hari)<input name="oversold.dalam_hari" inputmode="numeric" value="{{ cr.oversold.dalam_hari|int }}"></label>
+        <label class="f">MFI sekarang maks<input name="oversold.mfi_maks" inputmode="decimal" value="{{ cr.oversold.mfi_maks|int }}"></label></fieldset>
+      <div class="actions"><button class="btn">{{ icon('save') }} Simpan kriteria</button></div>
+    </form>
+
+    <form method="post" action="/admin/screener/saham" style="margin-top:16px;display:grid;gap:8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="f">Daftar saham yang dipindai ({{ uni|length }} saham, termasuk semua saham dari alert)
+        <textarea name="codes" style="min-height:110px" placeholder="Tempel kode saham, misal dari Excel daftar saham idx.co.id: BBCA BBRI TLKM ...">{{ extra|join(' ') }}</textarea></label>
+      <div class="actions"><button class="btn ghost">{{ icon('save') }} Simpan daftar saham</button></div>
+      <p class="faint" style="font-size:12px;margin:0">Kode 4 huruf diambil otomatis dari teks apa pun yang ditempel. Daftar lengkap bisa diunduh dari idx.co.id menu Data Pasar, Daftar Saham.</p>
+    </form>
+  </div></section>
+{% endif %}
+{% endblock %}

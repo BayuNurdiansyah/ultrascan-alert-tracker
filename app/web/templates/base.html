@@ -18,6 +18,7 @@
     {% for c in channels %}
     <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio' if c.slug == 'bot-1' else 'list') }} {{ c.name }}</a>
     {% endfor %}
+    <a href="/screener" class="{{ 'on' if path.startswith('/screener') else '' }}">{{ icon('filter') }} Screener saham</a>
     <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }} Video member</a>
     {% if role != 'umum' %}<a href="/backtest" class="{{ 'on' if path.startswith('/backtest') else '' }}">{{ icon('activity') }} Backtest pola</a>{% endif %}
     {% if role != 'umum' %}<a href="/laporan" class="{{ 'on' if path.startswith('/laporan') else '' }}">{{ icon('download') }} Laporan PDF</a>{% endif %}
@@ -50,12 +51,24 @@
 <nav class="bottom-nav">
   <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('radio') }}Alert</a>
   <a href="/channel/bot-2" class="{{ 'on' if ch and ch.slug == 'bot-2' else '' }}">{{ icon('list') }}Manual</a>
+  <a href="/screener" class="{{ 'on' if path.startswith('/screener') else '' }}">{{ icon('filter') }}Screener</a>
   <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }}Video</a>
-  {% if role == 'admin' %}<a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }}Kelola</a>
-  {% else %}<a href="{{ path }}#analisa">{{ icon('chart-column') }}Analisa</a>{% endif %}
-  {% if role == 'umum' %}<a href="/login?next={{ path }}">{{ icon('log-in') }}Masuk</a>
-  {% else %}<a href="#" onclick="document.getElementById('lo').submit();return false">{{ icon('log-out') }}Keluar</a>{% endif %}
+  {% set more_on = path.startswith('/backtest') or path.startswith('/laporan') or path.startswith('/admin') %}
+  <button type="button" class="{{ 'on' if more_on }}" aria-expanded="false" aria-controls="more-sheet"
+    onclick="const m=document.getElementById('more-sheet');const o=m.hidden;m.hidden=!o;this.setAttribute('aria-expanded',o)">{{ icon('menu') }}Lainnya</button>
 </nav>
+<div id="more-sheet" class="more-sheet" hidden onclick="if(event.target===this)this.hidden=true">
+  <div class="more-panel">
+    {% if role != 'umum' %}
+    <a href="/backtest">{{ icon('activity') }} Backtest pola</a>
+    <a href="/laporan">{{ icon('download') }} Laporan PDF</a>
+    {% endif %}
+    {% if role == 'admin' %}<a href="/admin">{{ icon('settings') }} Kelola sistem</a>{% endif %}
+    <a href="{{ '/channel/bot-1' if not ch else path }}#analisa">{{ icon('chart-column') }} Analisa alert</a>
+    {% if role == 'umum' %}<a href="/login?next={{ path }}">{{ icon('log-in') }} Masuk member</a>
+    {% else %}<a href="#" onclick="document.getElementById('lo').submit();return false">{{ icon('log-out') }} Keluar</a>{% endif %}
+  </div>
+</div>
 <form id="lo" method="post" action="/logout" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
 {% endblock %}
 <script src="/static/vendor/chart.umd.min.js"></script>

@@ -169,3 +169,34 @@ def test_laporan_pdf_member_saja(monkeypatch):
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
     assert c.get("/laporan/bot-1/bulan/2026-12.pdf", follow_redirects=False).status_code == 303
     assert "Laporan PDF" not in c.get("/channel/bot-1").text
+
+
+def test_screener_publik_dan_kelola_admin(monkeypatch):
+    c = _client(monkeypatch, "umum")
+    html = c.get("/screener").text
+    assert "Screener saham" in html and "Kelola screener" not in html
+    from app import screener as sc
+    with web.SessionLocal() as s:
+        sc._put(s, sc.KEY_RESULT, {"tanggal": "2026-12-17", "dibuat": "2026-12-17T17:10", "dipindai": 3,
+                                   "total_saham": 3, "hasil": {k: [] for k in sc.CATEGORIES} | {"volume": [
+                                       {"stock": "BBRI", "close": 3900, "chg": 2.1, "nilai": 812.5,
+                                        "detail": "volume 2,4x rata-rata 20 hari"}]}})
+        s.commit()
+    html = c.get("/screener?k=volume").text
+    assert "BBRI" in html and "Kamis, 17 Desember 2026" in html and "2,4x" in html
+    assert c.post("/admin/screener/jalan", data={"csrf": "x"}, follow_redirects=False).status_code == 303
+    import app.web.main as m
+    monkeypatch.setattr(m, "role_of", lambda r: "admin")
+    html = c.get("/screener").text
+    assert "Kelola screener" in html
+    csrf = html.split('name="csrf" value="')[1].split('"')[0]
+    r = c.post("/admin/screener/kriteria", data={"csrf": csrf, "min_harga": "100", "volume.aktif": "1",
+                                                  "volume.vol_x": "3,5", "breakout.jarak_pct": "2"})
+    assert r.status_code == 200
+    with web.SessionLocal() as s:
+        cr = sc.criteria(s)
+    assert cr["min_harga"] == 100 and cr["volume"]["vol_x"] == 3.5 and cr["volume"]["aktif"]
+    assert cr["breakout"]["aktif"] is False and cr["breakout"]["jarak_pct"] == 2
+    c.post("/admin/screener/saham", data={"csrf": csrf, "codes": "bbca, TLKM\nGOTO"})
+    with web.SessionLocal() as s:
+        assert sc._get(s, sc.KEY_UNIVERSE, []) == ["BBCA", "GOTO", "TLKM"]

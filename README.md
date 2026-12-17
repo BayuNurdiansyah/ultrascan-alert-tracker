@@ -77,6 +77,17 @@ python -m app.backtest hitung    # sekali setelah migrasi/recompute; selanjutnya
 python -m app.backtest ringkas
 ```
 
+## Screener publik
+
+Halaman /screener bisa dibuka tanpa login. Lima kategori: siap breakout, pullback ke MA20, volume di atas
+rata-rata, golden cross MA20/MA60, dan oversold mulai naik. Dipindai otomatis Senin-Jumat 17:10 dan 20:10 WIB
+dari candle harian Yahoo. Kriteria dan daftar saham diatur admin di halaman itu.
+
+```fish
+python -m app.screener jalan
+python -m app.screener lihat
+```
+
 ## Jalankan semua (2 terminal)
 
 ```fish

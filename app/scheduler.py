@@ -2,6 +2,7 @@
 
 - Tiap 15 menit, Senin-Jumat 09:00-16:15 WIB : refresh sinyal aktif
 - 16:30 dan 19:00 WIB                          : refresh akhir hari (candle final dari Yahoo)
+- 17:10 dan 20:10 WIB Senin-Jumat               : screener publik (data penutupan hari itu)
 - 19:30 WIB setiap hari                          : hitung kondisi backtest untuk alert yang belum punya
 - Menit 05/20/35/50 tiap jam, setiap hari       : analisa AI sinyal baru (minimal 20 menit setelah alert,
   menunggu candle Yahoo tersedia; alert malam seperti BSJP juga ikut)
@@ -28,6 +29,7 @@ JOBS = [
 ]
 AI_JOB = ("analisa-ai", CronTrigger(minute="5,20,35,50", timezone=TZ))
 BT_JOB = ("backtest", CronTrigger(hour=19, minute=30, timezone=TZ))
+SC_JOB = ("screener", CronTrigger(day_of_week="mon-fri", hour="17,20", minute=10, timezone=TZ))
 
 
 def _run(name: str) -> None:
@@ -58,12 +60,24 @@ def _run_bt() -> None:
         log.exception("[backtest] gagal")
 
 
+def _run_sc() -> None:
+    from app import screener as sc
+    from app.db import SessionLocal
+    try:
+        with SessionLocal() as s:
+            r = sc.run(s)
+        log.info("[screener] data %s, %s saham dipindai", r["tanggal"], r["dipindai"])
+    except Exception:
+        log.exception("[screener] gagal")
+
+
 def build() -> BlockingScheduler:
     sched = BlockingScheduler(timezone=TZ)
     for name, trig in JOBS:
         sched.add_job(_run, trig, args=[name], id=name, max_instances=1, coalesce=True, misfire_grace_time=300)
     sched.add_job(_run_ai, AI_JOB[1], id=AI_JOB[0], max_instances=1, coalesce=True, misfire_grace_time=300)
     sched.add_job(_run_bt, BT_JOB[1], id=BT_JOB[0], max_instances=1, coalesce=True, misfire_grace_time=3600)
+    sched.add_job(_run_sc, SC_JOB[1], id=SC_JOB[0], max_instances=1, coalesce=True, misfire_grace_time=3600)
     return sched
 
 

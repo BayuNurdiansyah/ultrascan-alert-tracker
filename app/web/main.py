@@ -506,6 +506,97 @@ def admin_signal_delete(request: Request, sid: int, csrf: str = Form("")):
     return RedirectResponse(f"/channel/{slug}", status_code=303)
 
 
+# ---------- screener (publik) ----------
+_screener_running = {"on": False, "msg": ""}
+
+
+def _run_screener_bg() -> None:
+    from app import screener as sc
+    try:
+        with SessionLocal() as s:
+            r = sc.run(s)
+        _screener_running["msg"] = f"Selesai: {r['dipindai']} saham dipindai."
+    except Exception as e:
+        log.exception("screener gagal")
+        _screener_running["msg"] = f"Gagal: {e}"
+    finally:
+        _screener_running["on"] = False
+
+
+@app.get("/screener", response_class=HTMLResponse)
+def screener_page(request: Request, k: str = "breakout"):
+    from app import screener as sc
+    if k not in sc.CATEGORIES:
+        k = "breakout"
+    with SessionLocal() as s:
+        res = sc.last_result(s)
+        admin = role_of(request) == "admin"
+        cr = sc.criteria(s) if admin else None
+        uni = sc.universe(s) if admin else []
+        extra = sc._get(s, sc.KEY_UNIVERSE, []) if admin else []
+    tanggal = date.fromisoformat(res["tanggal"]) if res and res.get("tanggal") else None
+    return render(request, "screener.html", res=res, k=k, cats=sc.CATEGORIES, tanggal=tanggal, cr=cr,
+                  uni=uni, extra=extra, running=_screener_running)
+
+
+def _num(v: str, default: float) -> float:
+    try:
+        return float(v.replace(",", "."))
+    except (ValueError, AttributeError):
+        return default
+
+
+@app.post("/admin/screener/kriteria")
+async def admin_screener_criteria(request: Request):
+    require_admin(request)
+    form = await request.form()
+    check_csrf(request, form.get("csrf", ""))
+    from app import screener as sc
+    d = sc.DEFAULT_CRITERIA
+    with SessionLocal() as s:
+        cr = sc.criteria(s)
+        for key in ("min_harga", "min_nilai_juta", "maks_hasil"):
+            cr[key] = max(0, _num(form.get(key, ""), cr[key]))
+        for cat, params in d.items():
+            if not isinstance(params, dict):
+                continue
+            for p, default in params.items():
+                name = f"{cat}.{p}"
+                if isinstance(default, bool):
+                    cr[cat][p] = form.get(name) == "1"
+                else:
+                    cr[cat][p] = max(0, _num(form.get(name, ""), cr[cat][p]))
+        sc.save_criteria(s, cr)
+    flash(request, "Kriteria screener disimpan. Berlaku di pindaian berikutnya.")
+    return RedirectResponse("/screener#kelola-screener", status_code=303)
+
+
+@app.post("/admin/screener/saham")
+def admin_screener_codes(request: Request, csrf: str = Form(""), codes: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    from app import screener as sc
+    found = sc.parse_codes(codes)
+    with SessionLocal() as s:
+        sc.save_universe(s, found)
+    flash(request, f"{len(found)} kode saham disimpan. Saham dari alert tetap ikut dipindai.")
+    return RedirectResponse("/screener#kelola-screener", status_code=303)
+
+
+@app.post("/admin/screener/jalan")
+def admin_screener_run(request: Request, csrf: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    import threading
+    if not _screener_running["on"]:
+        _screener_running.update(on=True, msg="")
+        threading.Thread(target=_run_screener_bg, daemon=True).start()
+        flash(request, "Pindaian dimulai. Muat ulang halaman ini dalam 1-3 menit.")
+    else:
+        flash(request, "Pindaian masih berjalan.", "err")
+    return RedirectResponse("/screener", status_code=303)
+
+
 # ---------- backtest ----------
 @app.get("/backtest", response_class=HTMLResponse)
 def backtest_page(request: Request, jenis: str = "", dim: str = "ma20"):
