@@ -38,3 +38,15 @@ Database default: `data/ultrascan.sqlite3`. Untuk PostgreSQL isi `DATABASE_URL` 
 - LOSE: hanya setelah 30 hari bursa tanpa menyentuh TP, tidak diputuskan saat bursa masih buka
 - Penomoran sama dengan web lama: hari alert = H1 (high setelah jam alert), total 30 hari bursa termasuk hari alert. Di database disimpan 0-based (day_index 0 = H1)
 - BOW: tiap level baru mulai dihitung saat harga menyentuh level itu
+
+## Userbot Telegram
+
+```fish
+cp .env.example .env                  # isi TG_API_ID dan TG_API_HASH
+python -m app.userbot login hp1       # sekali, masukkan nomor HP dan kode OTP
+python -m app.userbot chats hp1       # lihat ID channel
+python -m app.userbot set bot-1 source=ID_SUMBER to=ID_TUJUAN
+python -m app.userbot run
+```
+
+Sesi login tersimpan di `data/sessions/*.session`. File ini setara akses penuh ke akun Telegram: jangan dibagikan dan jangan di-commit.

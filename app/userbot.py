@@ -1,0 +1,185 @@
+"""Userbot Telegram: baca alert, teruskan ke channel tujuan, simpan sinyal ke database.
+
+Perintah:
+  python -m app.userbot login hp1            login akun (sekali, minta kode OTP)
+  python -m app.userbot chats hp1            daftar chat/channel beserta ID-nya
+  python -m app.userbot set bot-1 source=ID to=ID header="Ultrascan Alert"
+  python -m app.userbot show                 lihat pengaturan channel
+  python -m app.userbot run                  jalankan (semua akun sekaligus)
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import sys
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import select
+
+from app.config import settings
+from app.db import SessionLocal, init_db
+from app.models import Channel
+from app.parser import WIB, ParsedSignal, parse_message
+from app.service import ingest
+
+log = logging.getLogger("userbot")
+
+
+# ---------- logika murni (diuji tanpa Telegram) ----------
+@dataclass
+class Action:
+    forward_text: str | None
+    signals: list[ParsedSignal]
+
+
+def build_action(channel: Channel, text: str, received_at: datetime) -> Action:
+    """Tentukan apa yang dilakukan untuk satu pesan masuk."""
+    text = (text or "").strip()
+    if not text:
+        return Action(None, [])
+    fwd = None
+    if channel.forward_to:
+        fwd = f"{channel.forward_header}\n{text}" if channel.forward_header else text
+    signals = parse_message(text, received_at) if channel.mode == "track" else []
+    return Action(fwd, signals)
+
+
+def handle_message(channel_id: int, text: str, received_at: datetime, msg_id: int | None) -> Action:
+    """Simpan sinyal ke database. Mengembalikan aksi supaya pemanggil bisa meneruskan pesan."""
+    with SessionLocal() as s:
+        ch = s.get(Channel, channel_id)
+        act = build_action(ch, text, received_at)
+        for p in act.signals:
+            created = ingest(s, ch, p, tg_message_id=msg_id)
+            for sig in created:
+                log.info("Sinyal baru %s %s %s @%s", ch.slug, sig.stock, sig.signal_name, sig.entry_price)
+        s.commit()
+        return act
+
+
+# ---------- Telegram ----------
+def _client(session_name: str):
+    from telethon import TelegramClient
+    if not settings.tg_api_id or not settings.tg_api_hash:
+        sys.exit("Isi TG_API_ID dan TG_API_HASH di file .env dulu (dari my.telegram.org)")
+    os.makedirs(settings.tg_session_dir, exist_ok=True)
+    return TelegramClient(os.path.join(settings.tg_session_dir, session_name), settings.tg_api_id,
+                          settings.tg_api_hash)
+
+
+def _peer(value: str):
+    """ID angka (-100xxxx) atau username (DataSaham0Bot)."""
+    v = value.strip()
+    return int(v) if v.lstrip("-").isdigit() else v
+
+
+async def _send_with_retry(client, to, text: str):
+    from telethon.errors import FloodWaitError
+    for _ in range(3):
+        try:
+            await client.send_message(_peer(to), text, link_preview=False)
+            return
+        except FloodWaitError as e:
+            log.warning("Dibatasi Telegram, tunggu %s detik", e.seconds)
+            await asyncio.sleep(e.seconds + 1)
+    log.error("Gagal meneruskan pesan ke %s", to)
+
+
+async def run() -> None:
+    from telethon import events
+
+    init_db()
+    with SessionLocal() as s:
+        channels = [c for c in s.scalars(select(Channel)) if c.source_chat]
+    if not channels:
+        sys.exit("Belum ada channel dengan source. Atur dulu: python -m app.userbot set ...")
+
+    clients = {}
+    for ch in channels:
+        if ch.session_name not in clients:
+            c = _client(ch.session_name)
+            await c.connect()
+            if not await c.is_user_authorized():
+                sys.exit(f"Akun {ch.session_name} belum login: python -m app.userbot login {ch.session_name}")
+            clients[ch.session_name] = c
+
+    for ch in channels:
+        client = clients[ch.session_name]
+        source = await client.get_input_entity(_peer(ch.source_chat))
+
+        def make_handler(channel_id: int, cl, forward_to: str | None):
+            async def handler(event):
+                received = event.message.date.astimezone(WIB)
+                act = await asyncio.to_thread(handle_message, channel_id, event.raw_text, received, event.id)
+                if act.forward_text and forward_to:
+                    await _send_with_retry(cl, forward_to, act.forward_text)
+            return handler
+
+        client.add_event_handler(make_handler(ch.id, client, ch.forward_to), events.NewMessage(chats=source))
+        log.info("Memantau %s (%s) via %s, mode %s, teruskan ke %s", ch.slug, ch.source_chat, ch.session_name,
+                 ch.mode, ch.forward_to or "-")
+
+    log.info("Userbot berjalan. Tekan Ctrl+C untuk berhenti.")
+    await asyncio.gather(*(c.run_until_disconnected() for c in clients.values()))
+
+
+async def login(session_name: str) -> None:
+    c = _client(session_name)
+    await c.start()   # minta nomor HP dan kode OTP di terminal
+    me = await c.get_me()
+    print(f"Login berhasil: {me.first_name} (@{me.username}). Sesi tersimpan di {settings.tg_session_dir}/{session_name}.session")
+    await c.disconnect()
+
+
+async def chats(session_name: str) -> None:
+    c = _client(session_name)
+    await c.start()
+    async for d in c.iter_dialogs(limit=200):
+        kind = "channel" if d.is_channel else "grup" if d.is_group else "bot/user"
+        print(f"{d.id:>16}  {kind:8}  {d.name}")
+    await c.disconnect()
+
+
+def set_channel(slug: str, pairs: list[str]) -> None:
+    init_db()
+    fields = {"source": "source_chat", "to": "forward_to", "header": "forward_header", "session": "session_name",
+              "mode": "mode", "delay": "public_delay_minutes", "name": "name"}
+    with SessionLocal() as s:
+        ch = s.scalar(select(Channel).where(Channel.slug == slug))
+        if not ch:
+            sys.exit(f"Channel {slug} tidak ada. Pilihan: bot-1, bot-2, scantra")
+        for p in pairs:
+            k, _, v = p.partition("=")
+            if k not in fields:
+                sys.exit(f"Kunci tidak dikenal: {k}. Pilihan: {', '.join(fields)}")
+            setattr(ch, fields[k], int(v) if k == "delay" else (v or None))
+        s.commit()
+    show()
+
+
+def show() -> None:
+    init_db()
+    with SessionLocal() as s:
+        for c in s.scalars(select(Channel)):
+            print(f"{c.slug:8} {c.mode:8} akun={c.session_name:4} source={c.source_chat} to={c.forward_to} "
+                  f"header={c.forward_header!r} delay={c.public_delay_minutes}m")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("telethon").setLevel(logging.WARNING)
+    cmd, *args = sys.argv[1:] or ["help"]
+    if cmd == "login" and args:
+        asyncio.run(login(args[0]))
+    elif cmd == "chats" and args:
+        asyncio.run(chats(args[0]))
+    elif cmd == "set" and args:
+        set_channel(args[0], args[1:])
+    elif cmd == "show":
+        show()
+    elif cmd == "run":
+        asyncio.run(run())
+    else:
+        print(__doc__)
