@@ -570,3 +570,13 @@ td small { display: block; font-size: 12px; color: var(--faint); margin-top: 3px
 .top { view-transition-name: top-bar; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 @media (max-width: 999px) { .ph-side .hide-m { display: none; } }
+
+/* ---------- aplikasi android ---------- */
+.app-grid { display: grid; gap: 14px; }
+@media (min-width: 1000px) { .app-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
+.app-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 20px; }
+.app-card h2 { margin: 0; font: 800 26px/1.1 var(--display); }
+.app-card p { margin: 4px 0 12px; font-size: 13px; }
+.app-logo { width: 64px; height: 84px; object-fit: cover; border-radius: 14px; box-shadow: 0 10px 26px -10px var(--brand-glow); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.steps li { padding-left: 4px; }

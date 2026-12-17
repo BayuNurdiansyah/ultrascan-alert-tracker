@@ -82,6 +82,7 @@
           {% endif %}
           {% if sig.ai_analysis %}<div class="ai">{% for ln in sig.ai_analysis.split('\n') if ln.strip() %}{% set head, sep, rest = ln.partition(':') %}
             <p>{% if sep and head|length <= 12 %}<b>{{ head }}</b>{{ rest }}{% else %}{{ ln }}{% endif %}</p>{% endfor %}</div>
+          {% elif sig.source == 'migrasi' or local(sig.alert_time) < now - timedelta_days(3) %}<div class="lock"><span>Analisa AI dibuat untuk alert yang masuk sejak sistem baru aktif. Pola historis jenis sinyal ini bisa dilihat di halaman <a href="/backtest?jenis={{ sig.signal_name|urlencode }}" style="text-decoration:underline">Backtest pola</a>.</span></div>
           {% else %}<div class="lock">Analisa disiapkan sekitar 20 menit setelah alert, menunggu data candle tersedia.</div>{% endif %}
           {% if role == 'admin' %}
           <form method="post" action="/admin/sinyal/{{ sig.id }}/ai" style="margin-top:12px">

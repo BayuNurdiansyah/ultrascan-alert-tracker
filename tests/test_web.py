@@ -200,3 +200,23 @@ def test_screener_publik_dan_kelola_admin(monkeypatch):
     c.post("/admin/screener/saham", data={"csrf": csrf, "codes": "bbca, TLKM\nGOTO"})
     with web.SessionLocal() as s:
         assert sc._get(s, sc.KEY_UNIVERSE, []) == ["BBCA", "GOTO", "TLKM"]
+
+
+def test_halaman_aplikasi_dan_unggah_apk(monkeypatch, tmp_path):
+    import app.web.main as m
+    monkeypatch.setattr(m, "APK_PATH", tmp_path / "app" / "ultrascan.apk")
+    c = _client(monkeypatch, "umum")
+    html = c.get("/aplikasi").text
+    assert "belum tersedia" in html and "Perbarui file APK" not in html
+    assert c.get("/aplikasi/ultrascan.apk").status_code == 404
+    assert "Aplikasi Android" not in c.get("/channel/bot-1", headers={"user-agent": "x UltrascanApp/1.0"}).text
+    monkeypatch.setattr(m, "role_of", lambda r: "admin")
+    html = c.get("/aplikasi").text
+    csrf = html.split('name="csrf" value="')[1].split('"')[0]
+    bad = c.post("/admin/aplikasi", data={"csrf": csrf}, files={"apk": ("x.apk", b"bukan apk", "application/octet-stream")})
+    assert "bukan APK" in bad.text
+    apk = b"PK" + b"\0" * 200_000
+    c.post("/admin/aplikasi", data={"csrf": csrf}, files={"apk": ("ultrascan.apk", apk, "application/octet-stream")})
+    monkeypatch.setattr(m, "role_of", lambda r: "umum")
+    r = c.get("/aplikasi/ultrascan.apk")
+    assert r.status_code == 200 and r.content == apk and "Unduh APK" in c.get("/aplikasi").text

@@ -65,5 +65,22 @@ if __name__ == "__main__":
             s.execute(update(Signal).values(closed_at=None))
             s.commit()
         print(f"Dihitung ulang: {refresh_all(freeze='--penuh' not in sys.argv)} sinyal")
+    elif sys.argv[1:2] == ["terbaru"]:
+        # Daftar sinyal terbaru (untuk mencari sinyal tes yang mau dihapus)
+        n = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+        with SessionLocal() as s:
+            for r in s.scalars(select(Signal).order_by(Signal.id.desc()).limit(n)):
+                print(f"{r.id:>6}  {r.alert_time:%d/%m %H:%M}  {r.channel.slug:6} {r.stock:5} {r.signal_name:14} "
+                      f"@{r.entry_price:<6} {r.source:9} {r.status}")
+    elif sys.argv[1:2] == ["hapus"] and sys.argv[2:]:
+        # Hapus sinyal berdasarkan ID, beserta histori hariannya
+        ids = [int(x) for x in sys.argv[2:]]
+        with SessionLocal() as s:
+            rows = list(s.scalars(select(Signal).where(Signal.id.in_(ids))))
+            for r in rows:
+                print(f"Hapus {r.id} {r.stock} {r.signal_name} @{r.entry_price}")
+                s.delete(r)
+            s.commit()
+        print(f"{len(rows)} sinyal dihapus")
     else:
-        print("Perintah: python -m app.jobs refresh | recompute [--penuh]")
+        print("Perintah: python -m app.jobs refresh | recompute [--penuh] | terbaru [N] | hapus ID [ID ...]")

@@ -105,7 +105,7 @@ def qs(f: Filter, **kw) -> str:
     return "?" + urlencode(clean) if clean else "?"
 
 
-tpl.env.globals.update(icon=icon, rp=rp, pct=pct, hplus=hplus, local=local, qs=qs, status_text=status_text,
+tpl.env.globals.update(timedelta_days=lambda n: timedelta(days=n), icon=icon, rp=rp, pct=pct, hplus=hplus, local=local, qs=qs, status_text=status_text,
                        spark_points=spark_points)
 
 
@@ -143,7 +143,8 @@ def render(request: Request, name: str, **ctx):
     ctx.setdefault("ch", None)
     return tpl.TemplateResponse(request, name, dict(
         role=role_of(request), channels=channels, csrf=csrf_token(request),
-        flash=request.session.pop("flash", None), path=request.url.path, **ctx))
+        flash=request.session.pop("flash", None), path=request.url.path,
+        in_app="UltrascanApp" in request.headers.get("user-agent", ""), **ctx))
 
 
 def _filter(request: Request) -> Filter:
@@ -504,6 +505,47 @@ def admin_signal_delete(request: Request, sid: int, csrf: str = Form("")):
         s.commit()
     flash(request, f"Sinyal {label} dihapus.")
     return RedirectResponse(f"/channel/{slug}", status_code=303)
+
+
+# ---------- aplikasi Android ----------
+APK_PATH = Path("data/app/ultrascan.apk")
+
+
+@app.get("/aplikasi", response_class=HTMLResponse)
+def app_page(request: Request):
+    info = None
+    if APK_PATH.exists():
+        st = APK_PATH.stat()
+        info = {"size_mb": round(st.st_size / 1_048_576, 1),
+                "updated": datetime.fromtimestamp(st.st_mtime, WIB)}
+    return render(request, "aplikasi.html", apk=info)
+
+
+@app.get("/aplikasi/ultrascan.apk")
+def app_download():
+    if not APK_PATH.exists():
+        raise HTTPException(404)
+    from fastapi.responses import FileResponse
+    return FileResponse(APK_PATH, media_type="application/vnd.android.package-archive", filename="ultrascan.apk",
+                        headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/admin/aplikasi")
+async def admin_app_upload(request: Request):
+    require_admin(request)
+    form = await request.form()
+    check_csrf(request, form.get("csrf", ""))
+    f = form.get("apk")
+    data = await f.read() if f is not None and hasattr(f, "read") else b""
+    if len(data) < 100_000 or data[:2] != b"PK":
+        flash(request, "File bukan APK yang valid. Pilih file ultrascan.apk hasil build.", "err")
+        return RedirectResponse("/aplikasi", status_code=303)
+    APK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = APK_PATH.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(APK_PATH)
+    flash(request, f"APK diperbarui ({len(data) / 1_048_576:.1f} MB). Member bisa langsung mengunduh versi baru.")
+    return RedirectResponse("/aplikasi", status_code=303)
 
 
 # ---------- screener (publik) ----------

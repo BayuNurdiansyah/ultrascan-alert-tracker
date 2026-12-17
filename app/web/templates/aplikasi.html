@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Aplikasi Android · Ultrascan{% endblock %}
+{% block main %}
+{{ ui.head('download', 'Aplikasi Android', 'Buka Ultrascan langsung dari layar utama HP, dengan akun dan fitur yang sama seperti web.') }}
+
+<div class="app-grid">
+  <section class="glass app-card">
+    <img src="/static/logo-mark.png" alt="" class="app-logo">
+    <div>
+      <h2>Ultrascan untuk Android</h2>
+      {% if apk %}<p class="faint">Versi terbaru, {{ apk.size_mb|string|replace('.', ',') }} MB, diperbarui {{ apk.updated.strftime('%d/%m/%Y') }}</p>
+      <a class="btn" href="/aplikasi/ultrascan.apk" download>{{ icon('download') }} Unduh APK</a>
+      {% else %}<p class="faint">File aplikasi belum tersedia. Coba lagi nanti.</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="glass"><div class="hd">{{ icon('info') }}<h2>Cara memasang</h2></div>
+    <div class="bd"><ol class="steps">
+      <li>Tekan <b>Unduh APK</b>, lalu buka file <b>ultrascan.apk</b> dari notifikasi atau folder Download.</li>
+      <li>Kalau muncul peringatan, pilih <b>Setelan</b> lalu izinkan <b>Instal aplikasi tidak dikenal</b> untuk browser yang dipakai.</li>
+      <li>Tekan <b>Instal</b>, lalu buka aplikasi Ultrascan dan masuk dengan akun member.</li>
+      <li>Untuk memperbarui, unduh APK terbaru dari halaman ini lalu pasang di atas versi lama. Login tetap tersimpan.</li>
+    </ol>
+    <p class="faint" style="font-size:12px;margin:12px 0 0">Aplikasi hanya untuk Android 7 ke atas. Pengguna iPhone cukup buka web ini di Safari, lalu Bagikan, Tambahkan ke Layar Utama.</p></div></section>
+</div>
+
+{% if role == 'admin' %}
+<section class="glass" style="margin-top:14px"><div class="hd">{{ icon('settings') }}<h2>Perbarui file APK</h2></div>
+  <div class="bd">
+    <form method="post" action="/admin/aplikasi" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="f full">File APK<input type="file" name="apk" accept=".apk,application/vnd.android.package-archive" required></label>
+      <div class="full actions"><button class="btn">{{ icon('save') }} Unggah APK</button></div>
+    </form>
+    <p class="faint" style="font-size:12px;margin:10px 0 0">Ambil ultrascan.apk dari GitHub Actions (workflow Build APK), lalu unggah di sini. File lama langsung diganti.</p>
+  </div></section>
+{% endif %}
+{% endblock %}
