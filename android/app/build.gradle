@@ -1,0 +1,49 @@
+plugins { id "com.android.application" }
+
+def appUrl = project.property("appUrl")
+def appHost = new URI(appUrl).host
+
+android {
+    namespace "com.ultrascanid.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.ultrascanid.app"
+        minSdk 24
+        targetSdk 35
+        versionCode project.property("appVersionCode").toInteger()
+        versionName project.property("appVersionName")
+        buildConfigField "String", "APP_URL", "\"${appUrl}\""
+        buildConfigField "String", "APP_HOST", "\"${appHost}\""
+    }
+
+    signingConfigs {
+        release {
+            // Diisi dari GitHub Secrets saat build di GitHub Actions (lihat android/README.md)
+            def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "ultrascan"
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("ANDROID_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
+}
