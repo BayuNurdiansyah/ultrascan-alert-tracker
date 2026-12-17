@@ -36,18 +36,27 @@
         {% else %}<div class="empty">Grafik muncul setelah ada harga sesudah jam alert. Data bursa terlambat sekitar 15 menit.</div>{% endif %}</div></section>
 
     <section class="glass"><div class="hd"><h2>H1 sampai H{{ track_total }}</h2>
-      <span class="faint" style="font-size:12px">high tiap hari dibanding harga sinyal</span></div>
-      <div class="bd"><div class="hgrid">
-        {% set byday = {} %}{% for d in days %}{% set _ = byday.update({d.day_index: d}) %}{% endfor %}
+      <span class="grow"></span>
+      <span class="hlegend"><i class="lg-tp"></i>Kena target <i class="lg-peak"></i>Tertinggi</span></div>
+      <div class="bd">
+      {% set byday = {} %}{% for d in days %}{% set _ = byday.update({d.day_index: d}) %}{% endfor %}
+      {% set gains = [] %}{% for d in days %}{% set _ = gains.append(((d.high / sig.entry_price - 1) * 100)|abs) %}{% endfor %}
+      {% set scale = [gains|max if gains else 0, 2]|max %}
+      <div class="hgrid">
         {% for i in range(track_total) %}{% set d = byday.get(i) %}
           {% if d %}{% set g = (d.high / sig.entry_price - 1) * 100 %}
-          <div class="hcell {{ 'tp' if sig.tp_hit_day == i else 'hit' if d.high >= sig.tp_price else 'up' if g > 0 else 'down' if g < 0 else '' }} {{ 'peak' if sig.max_gain_day == i }}"
-            title="{{ d.trade_date.strftime('%d/%m/%Y') }}: high {{ rp(d.high) }}">
-            <span>H{{ i + 1 }}{% if sig.tp_hit_day == i %} {{ icon('trophy') }}{% endif %}</span><b class="num">{{ pct(g, nd=1) }}</b></div>
-          {% else %}<div class="hcell wait"><span>H{{ i + 1 }}</span><b>-</b></div>{% endif %}
+          {% set cls = 'tp' if sig.tp_hit_day == i else ('hit' if d.high >= sig.tp_price else ('up' if g > 0 else ('down' if g < 0 else 'flat'))) %}
+          <div class="hcell {{ cls }} {{ 'peak' if sig.max_gain_day == i }}" style="--a:{{ '%.2f' % ([g|abs / scale, 1]|min) }}"
+            title="H{{ i + 1 }} {{ d.trade_date.strftime('%d/%m/%Y') }}: high {{ rp(d.high) }}, low {{ rp(d.low) }}, close {{ rp(d.close) }}">
+            <div class="hc-top"><span>H{{ i + 1 }}</span>{% if sig.tp_hit_day == i %}<em>{{ icon('trophy') }}TP</em>{% elif sig.max_gain_day == i %}<em class="pk">Peak</em>{% endif %}</div>
+            <b class="num">{{ rp(d.high) }}</b>
+            <small class="num">{{ pct(g, nd=1) }}</small>
+            <i class="hc-bar"><i style="height:{{ '%.0f' % ([g|abs / scale * 100, 100]|min) }}%"></i></i>
+          </div>
+          {% else %}<div class="hcell wait"><div class="hc-top"><span>H{{ i + 1 }}</span></div><b class="num">-</b><small>belum</small></div>{% endif %}
         {% endfor %}
       </div>
-      <p class="faint" style="font-size:12px;margin:10px 0 0">Hijau tebal: hari pertama kena target. Bingkai: high tertinggi. Abu-abu: belum berjalan.</p></div></section>
+      <p class="faint" style="font-size:12px;margin:10px 0 0">Angka besar = harga tertinggi hari itu, persen = dibanding harga sinyal {{ rp(sig.entry_price) }}. Target {{ rp(sig.tp_price) }}.</p></div></section>
 
     {% if days %}
     <section class="glass"><div class="hd"><h2>Histori harian</h2></div>
