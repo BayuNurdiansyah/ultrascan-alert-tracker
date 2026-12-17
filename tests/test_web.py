@@ -147,7 +147,7 @@ def test_video_hanya_diputar_member(monkeypatch):
     assert bad.status_code == 400
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
     html = c.get("/video").text
-    assert "Cara baca alert" in html and "dQw4w9WgXcQ" not in html and "khusus member" in html
+    assert "Cara baca alert" not in html and "dQw4w9WgXcQ" not in html and "Video khusus member" in html
     assert c.post("/admin/video/1/hapus", data={"csrf": csrf}, follow_redirects=False).headers["location"].startswith("/login")
     monkeypatch.setattr(m, "role_of", lambda r: "member")
     html = c.get("/video?v=1").text
