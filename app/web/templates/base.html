@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0d13">
+  <title>{% block title %}Ultrascan{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="brand-mark">US</div><div>ULTRASCAN<small>COMMUNITY</small></div></div>
+    <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('layout-dashboard') }} Dashboard</a>
+    <h6>CHANNEL</h6>
+    {% for c in channels %}
+    <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio') }} {{ c.name }}</a>
+    {% endfor %}
+    <h6>AKSES</h6>
+    {% if role == 'umum' %}<a href="#">{{ icon('log-in') }} Login member</a>{% else %}<a href="#">{{ icon('log-out') }} Keluar</a>{% endif %}
+  </aside>
+  <div>
+    <div class="top">
+      <div class="brand"><div class="brand-mark">US</div><div>ULTRASCAN</div></div>
+      <div class="grow"></div>
+      <span class="role">{{ {'admin':'Admin','member':'Member','umum':'Publik'}[role] }}</span>
+      <button class="btn-ghost" onclick="toggleTheme()" aria-label="Ganti tema">{{ icon('sun') }}</button>
+    </div>
+    <main>{% block main %}{% endblock %}</main>
+  </div>
+</div>
+<nav class="bottom-nav">
+  <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('home') }}Alert</a>
+  <a href="/channel/bot-2" class="{{ 'on' if ch and ch.slug == 'bot-2' else '' }}">{{ icon('list') }}Manual</a>
+  <a href="#analisa">{{ icon('chart-column') }}Analisa</a>
+  <a href="#">{{ icon('log-in') }}{{ 'Login' if role == 'umum' else 'Akun' }}</a>
+</nav>
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script>
+function toggleTheme(){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){};location.reload()}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+Chart.defaults.color=css('--muted');Chart.defaults.borderColor=css('--line');
+Chart.defaults.font.family=css('--sans');Chart.defaults.font.size=11;
+Chart.defaults.plugins.legend.display=false;
+Chart.defaults.plugins.tooltip.backgroundColor=css('--panel-2');Chart.defaults.plugins.tooltip.borderColor=css('--line-2');
+Chart.defaults.plugins.tooltip.borderWidth=1;Chart.defaults.plugins.tooltip.titleColor=css('--text');Chart.defaults.plugins.tooltip.bodyColor=css('--text');
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ sig.stock }} {{ sig.signal_name }} | Ultrascan{% endblock %}
+{% block main %}
+{% set t = local(sig.alert_time) %}
+<a class="back" href="/channel/{{ ch.slug }}">{{ icon('chevron-left') }} {{ ch.name }}</a>
+<div class="head">
+  <div>
+    <h1><span class="mono">{{ sig.stock }}</span> · {{ sig.signal_name }}{% if sig.signal_family == 'BOW' %} · Buy {{ sig.level }}{% endif %}</h1>
+    <div class="meta">
+      <span class="chip">{{ icon('calendar') }} {{ t.strftime('%d/%m/%Y %H:%M') }} WIB</span>
+      <span class="pill {{ sig.status }}">{{ sig.status }}</span>
+      {% if sig.url %}<a class="chip" href="{{ sig.url }}" target="_blank" rel="noopener">datasaham.id</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div class="stack">
+    <div class="facts">
+      <div class="fact"><span>Harga sinyal</span><b>{{ rp(sig.entry_price) }}</b></div>
+      <div class="fact"><span>Target (+1,5%)</span><b>{{ rp(sig.tp_price) }}</b></div>
+      <div class="fact"><span>Peak high</span><b class="up">{{ rp(sig.peak_high) }}</b></div>
+      <div class="fact"><span>Max gain</span><b class="up">{{ pct(sig.max_gain_pct) }}</b> <small class="faint">{{ hplus(sig.max_gain_day) }}</small></div>
+      <div class="fact"><span>Kena target</span><b>{{ hplus(sig.tp_hit_day) }}</b></div>
+      <div class="fact"><span>Turun terdalam</span><b class="down">{{ pct(sig.max_drawdown_pct) }}</b></div>
+      <div class="fact"><span>Floating</span><b class="{{ 'up' if (sig.floating_pct or 0) >= 0 else 'down' }}">{{ pct(sig.floating_pct) }}</b></div>
+      <div class="fact"><span>Hari terlacak</span><b>{{ (sig.days_tracked or 0) + 1 if sig.days else 0 }}/30</b></div>
+    </div>
+
+    <section class="panel"><header>{{ icon('trending-up') }} Pergerakan H1-H30</header>
+      <div class="body"><div style="height:260px"><canvas id="c-move"></canvas></div></div></section>
+
+    <section class="panel"><header>{{ icon('list') }} Histori harian</header>
+      {% if days %}<div class="table-wrap"><table>
+        <thead><tr><th>HARI</th><th>TANGGAL</th><th>HIGH</th><th>LOW</th><th>CLOSE</th><th>DARI HARGA SINYAL</th></tr></thead>
+        <tbody>{% for d in days %}<tr>
+          <td class="num"><b>H{{ d.day_index + 1 }}</b></td><td class="num">{{ d.trade_date.strftime('%d/%m/%Y') }}</td>
+          <td class="num {{ 'up' if d.high >= sig.tp_price else '' }}">{{ rp(d.high) }}</td><td class="num">{{ rp(d.low) }}</td>
+          <td class="num">{{ rp(d.close) }}</td>
+          <td class="num {{ 'up' if d.high >= sig.entry_price else 'down' }}">{{ pct((d.high / sig.entry_price - 1) * 100) }}</td></tr>{% endfor %}
+        </tbody></table></div>{% else %}<div class="empty">Menunggu data harga setelah jam alert.</div>{% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel"><header>{{ icon('sparkles') }} Analisa AI</header>
+      <div class="body">{% if role in ('admin', 'member') %}
+        {% if sig.ai_analysis %}{{ sig.ai_analysis }}{% else %}<div class="ai-box">Analisa AI untuk sinyal ini sedang disiapkan.</div>{% endif %}
+        {% else %}<div class="ai-box">Analisa AI khusus member. {{ icon('log-in') }} Login untuk melihat.</div>{% endif %}
+        <p class="faint" style="font-size:12px;margin:10px 0 0">Bid offer dan running trade tetap dicek manual sebelum haka.</p></div></section>
+
+    <section class="panel"><header>{{ icon('chart-column') }} Rekap {{ sig.signal_name }}</header>
+      <div class="body facts" style="grid-template-columns:repeat(2,1fr)">
+        <div class="fact"><span>Total sinyal</span><b>{{ recap_signal.total }}</b></div>
+        <div class="fact"><span>Win rate</span><b>{{ pct(recap_signal.winrate, sign=False) if recap_signal.winrate is not none else '-' }}</b></div>
+        <div class="fact"><span>Win</span><b class="up">{{ recap_signal.win }}</b></div>
+        <div class="fact"><span>Lose</span><b class="down">{{ recap_signal.lose }}</b></div>
+      </div></section>
+
+    <section class="panel"><header>{{ icon('activity') }} Riwayat {{ sig.stock }}</header>
+      <div class="table-wrap"><table><tbody>
+      {% for r in same_stock %}{% set rt = local(r.alert_time) %}
+        <tr onclick="location='/sinyal/{{ r.id }}'" style="cursor:pointer{{ ';background:var(--panel-2)' if r.id == sig.id else '' }}">
+          <td class="num">{{ rt.strftime('%d/%m') }}<small>{{ rt.strftime('%H:%M') }}</small></td><td>{{ r.signal_name }}</td>
+          <td class="num up">{{ pct(r.max_gain_pct) }}</td><td><span class="pill {{ r.status }}">{{ r.status }}</span></td></tr>
+      {% endfor %}</tbody></table></div></section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const C = {{ chart }};
+if (C.labels.length) {
+  const flat = v => C.labels.map(() => v);
+  new Chart(document.getElementById('c-move'), {type:'line', data:{labels:C.labels, datasets:[
+    {label:'High', data:C.high, borderColor:css('--win'), backgroundColor:css('--win')+'1f', fill:'+1', pointRadius:2, tension:.25, borderWidth:2},
+    {label:'Low', data:C.low, borderColor:css('--lose'), pointRadius:0, tension:.25, borderWidth:1},
+    {label:'Close', data:C.close, borderColor:css('--text'), pointRadius:0, tension:.25, borderWidth:1.5},
+    {label:'Target', data:flat(C.tp), borderColor:css('--win'), borderDash:[4,4], pointRadius:0, borderWidth:1},
+    {label:'Harga sinyal', data:flat(C.entry), borderColor:css('--brand'), borderDash:[4,4], pointRadius:0, borderWidth:1}]},
+    options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:2}}}, scales:{x:{grid:{display:false}}, y:{grid:{color:css('--line')}}}}});
+}
+</script>
+{% endblock %}

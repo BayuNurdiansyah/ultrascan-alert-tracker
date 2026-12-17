@@ -59,3 +59,11 @@ python -m app.scheduler          # terminal 2: refresh otomatis tiap 15 menit sa
 ```
 
 Di server keduanya dijalankan sebagai service (systemd) supaya nyala 24 jam.
+
+## Dashboard
+
+```fish
+DEV_ROLE=admin uvicorn app.web.main:app --reload --port 8000
+```
+
+Buka http://localhost:8000. `DEV_ROLE` sementara sebelum modul login: `admin`, `member`, atau `umum` (umum melihat data dengan delay).

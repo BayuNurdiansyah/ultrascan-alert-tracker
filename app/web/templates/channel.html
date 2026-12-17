@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ ch.name }} | Ultrascan{% endblock %}
+{% block main %}
+<div class="head">
+  <div>
+    <h1>{{ ch.name }}</h1>
+    <div class="meta">
+      <span class="chip"><span class="live-dot"></span> Tracking 30 hari bursa</span>
+      <span class="chip">Target {{ '+1,5%' }}</span>
+      {% if last_update %}<span class="chip">{{ icon('clock') }} Alert terakhir {{ local(last_update).strftime('%d/%m %H:%M') }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if role == 'umum' %}
+<div class="note">{{ icon('info') }} Data publik tampil {{ ch.public_delay_minutes // 60 }} jam setelah alert. Member melihat alert tanpa delay beserta analisa AI.</div>
+{% endif %}
+
+<section class="kpis">
+  <div class="kpi"><div class="lbl">{{ icon('bell') }} Total alert</div><div class="val">{{ sm.total }}</div>
+    <div class="sub">14 hari bursa terakhir</div><canvas id="sp-total"></canvas></div>
+  <div class="kpi"><div class="lbl">{{ icon('activity') }} Tracking aktif</div><div class="val" style="color:var(--track)">{{ sm.tracking }}</div>
+    <div class="sub">{% if sm.waiting %}{{ sm.waiting }} menunggu entry{% else %}masih dalam 30 hari{% endif %}</div><canvas id="sp-track"></canvas></div>
+  <div class="kpi win"><div class="lbl">{{ icon('target') }} Target tercapai</div><div class="val">{{ sm.win }}</div>
+    <div class="sub">{{ sm.lose }} tidak tercapai</div><canvas id="sp-win"></canvas></div>
+  <div class="kpi rate"><div class="lbl">{{ icon('trophy') }} Win rate</div>
+    <div class="val">{{ pct(sm.win_rate, sign=False) if sm.win_rate is not none else '-' }}</div>
+    <div class="sub">rata-rata max gain {{ pct(sm.avg_gain) }}</div><canvas id="sp-rate"></canvas></div>
+</section>
+
+<details class="panel analisa" id="analisa" open style="margin-bottom:14px">
+  <summary><header>{{ icon('chart-column') }} Analisa channel <span class="grow"></span>
+    <span class="faint" style="font-weight:400;font-size:12px">mengikuti filter di bawah</span>{{ icon('chevron-down', 'i chev') }}</header></summary>
+  <div class="body grid-an">
+    <div class="an-card"><h3><b>A</b> Sinyal per jam</h3><canvas id="c-hour"></canvas>
+      <div class="foot">Teramai: {% for h, n in an.top_hours %}<span class="chip mono">{{ h }} · {{ n }}</span>{% else %}-{% endfor %}</div></div>
+    <div class="an-card"><h3><b>B</b> Hit rate hari alert (H1)</h3>
+      <div class="gauge"><canvas id="c-gauge"></canvas><div class="center"><b>{{ pct(an.hit_h1_pct, sign=False) if an.hit_h1_pct is not none else '-' }}</b></div></div>
+      <div class="foot">{{ an.hit_h1 }} sinyal kena target di hari alert</div></div>
+    <div class="an-card"><h3><b>C</b> Win rate per jam</h3>
+      <div class="hour-list">
+      {% for h in an.hour_winrate %}
+        <div class="hour-row"><span class="mono">{{ h.jam }}</span>
+          <div class="bar"><i style="width:{{ h.pct or 0 }}%;background:{{ 'var(--win)' if (h.pct or 0) >= 70 else 'var(--track)' if (h.pct or 0) >= 50 else 'var(--lose)' }}"></i></div>
+          <span class="mono" style="text-align:right">{{ (h.pct ~ '%') if h.pct is not none else '-' }}</span>
+          <span class="faint mono" style="text-align:right">{{ h.win }}/{{ h.total }}</span></div>
+      {% endfor %}
+      </div></div>
+    <div class="an-card"><h3><b>D</b> Saham repeat dalam 1 hari</h3>
+      <div class="repeat">
+      {% for r in an.repeats %}
+        <div><span><b class="mono">{{ r.stock }}</b> <small class="faint">{{ r.date.strftime('%d/%m') }} · {{ r.times|join(', ') }}</small></span><span class="pill TRACKING">{{ r.n }}x</span></div>
+      {% else %}<div class="faint">Belum ada</div>{% endfor %}
+      </div></div>
+    <div class="an-card"><h3><b>E</b> Sinyal per hari</h3><canvas id="c-day"></canvas>
+      <div class="foot">Terbanyak: <b>{{ an.top_day or '-' }}</b></div></div>
+    <div class="an-card"><h3><b>F</b> Win vs lose per hari</h3><canvas id="c-wl"></canvas>
+      <div class="foot"><span class="pill WIN">WIN</span><span class="pill LOSE">LOSE</span></div></div>
+  </div>
+  <div class="body" style="padding-top:0">
+    <div class="an-card" style="min-height:0"><h3><b>G</b> Performa per jenis sinyal</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>SINYAL</th><th>TOTAL</th><th>WIN</th><th>LOSE</th><th>WIN RATE</th><th>RATA-RATA MAX GAIN</th></tr></thead>
+        <tbody>{% for g in an.per_signal %}
+          <tr><td><a href="{{ qs(f, signal=g.name) }}#tabel"><b>{{ g.name }}</b></a></td><td class="num">{{ g.total }}</td>
+            <td class="num up">{{ g.win }}</td><td class="num down">{{ g.lose }}</td>
+            <td class="num">{{ pct(g.winrate, sign=False) if g.winrate is not none else '-' }}</td>
+            <td class="num up">{{ pct(g.avg_gain) }}</td></tr>
+        {% endfor %}</tbody></table></div></div>
+  </div>
+</details>
+
+<section class="panel" id="tabel">
+  <header>{{ icon('list') }} Trading signals <span class="faint" style="font-weight:400;font-size:12px">· {{ total_rows }} sinyal</span>
+    <span class="grow"></span>
+    <a class="btn-ghost" href="/channel/{{ ch.slug }}/csv{{ qs(f) }}">{{ icon('download') }} CSV</a></header>
+  <form class="filters" method="get" action="#tabel">
+    <div class="seg">
+      {% for v, l in [('semua','Semua'),('hari-ini','Hari ini'),('kemarin','Kemarin'),('7','7 hari'),('30','30 hari')] %}
+      <a href="{{ qs(f, period=v) }}#tabel" class="{{ 'on' if f.period == v else '' }}">{{ l }}</a>{% endfor %}
+      <span style="width:8px"></span>
+      {% for v, l in [('','Semua status'),('WIN','Win'),('TRACKING','Tracking'),('LOSE','Lose'),('WAITING_ENTRY','Menunggu entry')] %}
+      <a href="{{ qs(f, status=v) }}#tabel" class="st-{{ v }} {{ 'on' if f.status == v else '' }}">{{ l }}</a>{% endfor %}
+    </div>
+    <div class="fields">
+      <input type="hidden" name="period" value="{{ 'custom' if f.start else f.period }}">
+      <input type="hidden" name="status" value="{{ f.status }}">
+      <label>Dari<input type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.period.value='custom'"></label>
+      <label>Sampai<input type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.period.value='custom'"></label>
+      <label>Emiten<input name="stock" value="{{ f.stock }}" placeholder="mis. BREN" autocapitalize="characters"></label>
+      <label>Jenis sinyal<select name="signal"><option value="">Semua sinyal</option>
+        {% for n in signal_names %}<option {{ 'selected' if f.signal == n else '' }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Urutkan<select name="sort">
+        <option value="waktu" {{ 'selected' if f.sort=='waktu' }}>Waktu alert</option>
+        <option value="floating" {{ 'selected' if f.sort=='floating' }}>Floating profit</option>
+        <option value="gain" {{ 'selected' if f.sort=='gain' }}>Max gain</option></select>
+        <input type="hidden" name="order" value="{{ f.order }}"></label>
+      <button class="btn" type="submit">{{ icon('filter') }} Terapkan</button>
+    </div>
+  </form>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th><a href="{{ qs(f, sort='waktu', order='asc' if f.sort=='waktu' and f.order=='desc' else 'desc') }}#tabel">WAKTU {{ icon('arrow-up-down','i') }}</a></th>
+      <th>EMITEN</th><th>SINYAL</th><th>HARGA</th><th>TARGET</th><th>HIGH H1</th><th>PEAK</th>
+      <th><a href="{{ qs(f, sort='gain', order='asc' if f.sort=='gain' and f.order=='desc' else 'desc') }}#tabel">MAX GAIN {{ icon('arrow-up-down','i') }}</a></th>
+      <th><a href="{{ qs(f, sort='floating', order='asc' if f.sort=='floating' and f.order=='desc' else 'desc') }}#tabel">FLOATING {{ icon('arrow-up-down','i') }}</a></th>
+      <th>H1-H30</th><th>STATUS</th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set t = local(r.alert_time) %}
+      <tr onclick="location='/sinyal/{{ r.id }}'" style="cursor:pointer">
+        <td class="num">{{ t.strftime('%d/%m') }}<small>{{ t.strftime('%H:%M') }} WIB</small></td>
+        <td><span class="stock">{{ r.stock }}</span>{% if r.level > 1 or r.signal_family == 'BOW' %}<small>Buy {{ r.level }}</small>{% endif %}</td>
+        <td>{{ r.signal_name }}</td>
+        <td class="num">{{ rp(r.entry_price) }}</td>
+        <td class="num faint">{{ rp(r.tp_price) }}</td>
+        <td class="num">{{ rp(r.h0_high) }}{% if r.h0_high %}<small class="{{ 'up' if r.h0_high >= r.entry_price else 'down' }}">{{ pct((r.h0_high / r.entry_price - 1) * 100) }}</small>{% endif %}</td>
+        <td class="num">{{ rp(r.peak_high) }}</td>
+        <td class="num up">{{ pct(r.max_gain_pct) }}<small>{{ hplus(r.max_gain_day) }}</small></td>
+        <td class="num {{ 'up' if (r.floating_pct or 0) >= 0 else 'down' }}">{{ pct(r.floating_pct) }}</td>
+        <td>{% if r.days %}<svg class="spark" viewBox="0 0 84 26" preserveAspectRatio="none">{% set hs = r.days|map(attribute='high')|list %}{% set lo = [hs|min, r.entry_price]|min %}{% set hi = [hs|max, r.tp_price]|max %}{% set rg = (hi - lo) or 1 %}
+          <line x1="0" x2="84" y1="{{ 24 - (r.tp_price - lo) / rg * 22 }}" y2="{{ 24 - (r.tp_price - lo) / rg * 22 }}" stroke="var(--win)" stroke-dasharray="2 2" stroke-width="1" opacity=".6"/>
+          <polyline fill="none" stroke="{{ 'var(--win)' if r.status=='WIN' else 'var(--track)' if r.status=='TRACKING' else 'var(--lose)' }}" stroke-width="1.5" points="{% for h in hs %}{{ (loop.index0 / ([hs|length - 1, 1]|max)) * 84 }},{{ 24 - (h - lo) / rg * 22 }} {% endfor %}"/></svg>{% else %}<span class="faint">-</span>{% endif %}</td>
+        <td><span class="pill {{ r.status }}">{{ {'WIN':'WIN','LOSE':'LOSE','TRACKING':'TRACKING H' ~ ((r.days_tracked or 0) + 1),'WAITING_ENTRY':'TUNGGU ENTRY','EXPIRED':'KADALUARSA'}[r.status] }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div class="pager"><span>Halaman {{ page }} dari {{ pages }}</span>
+    <div class="seg">
+      {% if page > 1 %}<a href="{{ qs(f, page=page-1) }}#tabel">{{ icon('chevron-left') }}</a>{% endif %}
+      {% for p in range([1, page-2]|max, [pages, page+2]|min + 1) %}<a href="{{ qs(f, page=p) }}#tabel" class="{{ 'on' if p == page else '' }}">{{ p }}</a>{% endfor %}
+      {% if page < pages %}<a href="{{ qs(f, page=page+1) }}#tabel">{{ icon('chevron-right') }}</a>{% endif %}
+    </div></div>
+  {% else %}<div class="empty">Tidak ada sinyal untuk filter ini.</div>{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const D = {{ charts }};
+const win = css('--win'), lose = css('--lose'), brand = css('--brand'), track = css('--track'), line = css('--line');
+function spark(id, data, color, pctScale){ new Chart(document.getElementById(id), {type:'line', data:{labels:data.map((_,i)=>i), datasets:[{data, borderColor:color, borderWidth:1.6, pointRadius:0, tension:.35, fill:!pctScale, backgroundColor:color+'22'}]}, options:{responsive:true, maintainAspectRatio:false, animation:false, plugins:{tooltip:{enabled:false}}, scales:{x:{display:false}, y:{display:false, min: pctScale ? 0 : undefined, max: pctScale ? 110 : undefined}}}}); }
+spark('sp-total', D.spark.total, css('--text')); spark('sp-track', D.spark.tracking, track);
+spark('sp-win', D.spark.win, win); spark('sp-rate', D.spark.winrate, brand, true);
+const bar = {responsive:true, maintainAspectRatio:false, scales:{x:{grid:{display:false}}, y:{beginAtZero:true, ticks:{precision:0}, grid:{color:line}}}};
+document.querySelectorAll('.an-card canvas').forEach(c => c.parentElement.style.minHeight='220px');
+new Chart(document.getElementById('c-hour'), {type:'bar', data:{labels:D.jam, datasets:[{data:D.perHour, backgroundColor:brand, borderRadius:4, maxBarThickness:26}]}, options:bar});
+new Chart(document.getElementById('c-day'), {type:'bar', data:{labels:D.hari, datasets:[{data:D.perDay, backgroundColor:css('--muted'), borderRadius:4, maxBarThickness:30}]}, options:bar});
+new Chart(document.getElementById('c-wl'), {type:'bar', data:{labels:D.hari, datasets:[{label:'Win', data:D.dayWin, backgroundColor:win, borderRadius:4, maxBarThickness:18},{label:'Lose', data:D.dayLose, backgroundColor:lose, borderRadius:4, maxBarThickness:18}]}, options:bar});
+const h = D.hit ?? 0;
+new Chart(document.getElementById('c-gauge'), {type:'doughnut', data:{datasets:[{data:[h, 100-h], backgroundColor:[win, line], borderWidth:0}]}, options:{responsive:true, maintainAspectRatio:false, rotation:-90, circumference:180, cutout:'78%', plugins:{tooltip:{enabled:false}}}});
+</script>
+{% endblock %}

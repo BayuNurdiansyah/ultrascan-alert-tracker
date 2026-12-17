@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = ""
 
+    dev_role: str = "umum"               # sementara sebelum modul login: admin | member | umum
+    brand_name: str = "Ultrascan"
+
     default_tp_pct: float = 1.5
     track_days: int = 30
 
