@@ -77,7 +77,7 @@ def status_text(r: Signal) -> str:
 
 def spark_points(r: Signal, w: float = 96, h: float = 30) -> dict | None:
     hs = [d.high for d in r.days]
-    if not hs:
+    if len(hs) < 2:   # butuh minimal 2 hari supaya garisnya bermakna
         return None
     lo, hi = min(min(hs), r.entry_price), max(max(hs), r.tp_price)
     rg = (hi - lo) or 1

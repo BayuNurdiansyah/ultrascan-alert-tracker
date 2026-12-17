@@ -295,3 +295,139 @@ td small { display: block; font-size: 12px; color: var(--faint); margin-top: 3px
 .prof .n { font: 700 18px var(--display); }
 @media (max-width: 700px) { .prof { grid-template-columns: 1fr 1fr; } .prof .wide { grid-column: 1 / -1; } }
 .preview { font-size: 13px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 55%, transparent); border: 1px solid var(--edge); }
+
+/* =====================================================================
+   Light mode: panel putih tegas, papan skor tetap gelap seperti papan bursa
+   ===================================================================== */
+[data-theme="light"] {
+  --ink: #eef1f7; --ink-2: #ffffff;
+  --glass: #ffffff; --glass-2: #ffffff;
+  --edge: rgba(15, 23, 55, .08); --edge-2: rgba(15, 23, 55, .14);
+  --text: #0e1430; --muted: #5a6582; --faint: #8b94ad;
+  --up: #0c9a50; --up-bg: rgba(12, 154, 80, .1);
+  --down: #d3214a; --down-bg: rgba(211, 33, 74, .09);
+  --amber: #b26b00; --amber-bg: rgba(255, 176, 32, .16);
+  --blue: #1d64d8; --blue-bg: rgba(29, 100, 216, .09);
+  --brand-glow: rgba(226, 36, 44, .22);
+  --tint: #f6f7fb;
+}
+[data-theme="light"] body {
+  background:
+    radial-gradient(800px 420px at 0% -10%, rgba(226, 36, 44, .09), transparent 60%),
+    radial-gradient(700px 500px at 100% 0%, rgba(60, 110, 255, .08), transparent 60%),
+    var(--ink);
+}
+[data-theme="light"] .glass {
+  background: #fff; border-color: var(--edge);
+  box-shadow: 0 1px 2px rgba(15, 23, 55, .04), 0 14px 34px -22px rgba(15, 23, 55, .28);
+}
+[data-theme="light"] .an, [data-theme="light"] .fact, [data-theme="light"] .sig,
+[data-theme="light"] .card, [data-theme="light"] .preview, [data-theme="light"] .secret { background: var(--tint); }
+[data-theme="light"] input, [data-theme="light"] select, [data-theme="light"] textarea { background: #fff; }
+[data-theme="light"] .side { background: #fff; }
+[data-theme="light"] .top { background: color-mix(in srgb, #fff 82%, transparent); }
+[data-theme="light"] .bottom-nav { background: color-mix(in srgb, #fff 90%, transparent); box-shadow: 0 10px 30px rgba(15, 23, 55, .14); }
+[data-theme="light"] .tabs, [data-theme="light"] .who, [data-theme="light"] .icon-btn { background: #fff; }
+[data-theme="light"] tbody tr.link:hover td { background: var(--tint); }
+[data-theme="light"] .chips a { background: #fff; }
+
+/* Papan skor dan kepala detail sinyal selalu gelap di kedua tema */
+.board, .hero-sig {
+  --ink: #0b1020; --ink-2: #0f1530; --glass: rgba(26, 34, 64, .55); --glass-2: rgba(36, 46, 84, .5);
+  --edge: rgba(148, 170, 255, .12); --edge-2: rgba(148, 170, 255, .2);
+  --text: #eef1f8; --muted: #9aa6c3; --faint: #6c7896;
+  --up: #2bd47a; --up-bg: rgba(43, 212, 122, .14); --down: #ff5470; --down-bg: rgba(255, 84, 112, .14);
+  --amber: #ffb020; --amber-bg: rgba(255, 176, 32, .14); --blue: #5aa9ff; --blue-bg: rgba(90, 169, 255, .14);
+  color: var(--text);
+}
+[data-theme="light"] .board .glass, [data-theme="light"] .hero-sig.glass {
+  background: radial-gradient(600px 300px at 0% 0%, rgba(226, 36, 44, .22), transparent 60%), linear-gradient(160deg, #141b36, #0b1020);
+  border-color: rgba(148, 170, 255, .12); box-shadow: 0 24px 50px -26px rgba(11, 16, 32, .65);
+}
+[data-theme="light"] .hero-sig .fact { background: rgba(11, 16, 32, .55); }
+
+/* =====================================================================
+   Mobile
+   ===================================================================== */
+@media (max-width: 760px) {
+  main { padding: 12px 12px 104px; }
+  .page-head { margin-bottom: 10px; gap: 4px 10px; }
+  .page-head h1 { font-size: 28px; }
+  .page-head .tabs { display: none; }
+  .live { font-size: 11px; }
+  .live .long { display: none; }
+  .note { font-size: 12px; padding: 8px 12px; }
+
+  .score { grid-template-columns: 112px 1fr; gap: 14px; padding: 14px; }
+  .ring { width: 112px; height: 112px; }
+  .ring .c b { font-size: 31px; }
+  .ring .c span { font-size: 11px; }
+  .tally { gap: 6px; }
+  .tally div { padding-bottom: 6px; }
+  .tally b { font-size: 22px; }
+
+  .feed { padding: 12px 0 12px 12px; }
+  .feed .hd { padding-right: 12px; margin-bottom: 10px; }
+  .feed .hd h2 { font-size: 20px; }
+  .feed-row { grid-auto-columns: 46%; gap: 8px; padding-right: 12px; }
+  .alert-card { padding: 10px; gap: 4px; }
+  .alert-card .code { font-size: 28px; }
+  .alert-card .price { font-size: 16px; }
+  .alert-card .meta { font-size: 11px; }
+  .alert-card .st { font-size: 10px; padding: 3px 7px; }
+
+  .stats { grid-auto-flow: row; grid-template-columns: 1fr 1fr; overflow: visible; gap: 10px; margin-top: 10px; }
+  .stat { padding: 12px 12px 8px; }
+  .stat .lbl { font-size: 12px; gap: 6px; }
+  .stat .dot { width: 22px; height: 22px; border-radius: 7px; }
+  .stat .dot .i { width: 13px; height: 13px; }
+  .stat .val { font-size: 30px; margin-top: 4px; }
+  .stat .sub { font-size: 11px; line-height: 1.35; }
+  .stat canvas { height: 30px !important; }
+
+  .glass > .hd { padding: 12px 12px 0; }
+  .glass > .hd h2 { font-size: 20px; }
+  .glass > .bd { padding: 12px; }
+  .an { padding: 12px; min-height: 0; }
+  .an .chart { height: 130px; }
+  .gauge { height: 104px; }
+  .gauge .c b { font-size: 32px; }
+  .hours > div { grid-template-columns: 40px 1fr 40px 50px; font-size: 12px; }
+  .sig-grid { grid-template-columns: 1fr 1fr; }
+  .sig { padding: 9px 10px; }
+  .sig .n { font-size: 16px; } .sig .w { font-size: 18px; }
+
+  .filters { padding: 10px 12px 12px; }
+  .more-filters > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--edge-2); }
+  .more-filters > summary::-webkit-details-marker { display: none; }
+  .more-filters[open] > summary { margin-bottom: 10px; }
+  .fields .btn { grid-column: 1 / -1; }
+
+  .card { padding: 12px; gap: 6px 10px; }
+  .card .code { font-size: 26px; }
+  .card .gain { font-size: 24px; }
+  .card .row b { font-size: 16px; }
+
+  .hero-sig { padding: 14px; gap: 12px; }
+  .hero-sig .code { font-size: 54px; }
+  .fact b { font-size: 21px; }
+}
+@media (min-width: 761px) {
+  .more-filters > summary { display: none; }
+}
+
+/* Scrollbar tipis transparan, menyatu dengan panel kaca */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 999px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+*::-webkit-scrollbar-corner { background: transparent; }
+/* Baris yang digeser horizontal di HP: tanpa scrollbar, cukup digeser */
+@media (max-width: 760px) {
+  .feed-row, .chips, .tabs { scrollbar-width: none; }
+  .feed-row::-webkit-scrollbar, .chips::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; }
+}
