@@ -1,0 +1,97 @@
+import csv
+from datetime import date, datetime, timedelta
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db import init_db, make_engine
+from app.importer import import_csv
+from app.models import Channel, Signal
+from app.parser import WIB, parse_message
+from app.prices import FakeSource
+from app.service import ingest, refresh_signal
+from app.tracker import Bar
+
+
+@pytest.fixture
+def s():
+    eng = make_engine("sqlite:///:memory:")
+    init_db(eng)
+    with Session(eng) as session:
+        yield session
+
+
+def ch(s, slug):
+    return s.scalar(select(Channel).where(Channel.slug == slug))
+
+
+def days(start, rows):
+    out, d = [], start
+    for hi, lo, c in rows:
+        d += timedelta(days=1)
+        while d.weekday() >= 5:
+            d += timedelta(days=1)
+        out.append(Bar(d, hi, lo, c))
+    return out
+
+
+def test_ingest_formula_dan_duplikat(s):
+    msg = "[15/12/2026 09:46:30] Formula-based alert\nName: ARB HUNTER - SCANTRA\nNew: /PICO:133\nhttps://datasaham.id/fba/553636"
+    [p] = parse_message(msg, datetime.now(WIB))
+    [sig] = ingest(s, ch(s, "bot-1"), p)
+    assert sig.tp_price == 135 and sig.status == "TRACKING"
+    assert ingest(s, ch(s, "bot-1"), p) == []
+
+
+def test_ingest_bow_tiga_level(s):
+    [p] = parse_message("Singnal Name: #BOW\nStock: UNIQ\nBuy 1 : 100\nBuy 2 : 90\nBuy 3 : 80",
+                        datetime(2026, 12, 15, 10, tzinfo=WIB))
+    rows = ingest(s, ch(s, "bot-2"), p)
+    assert [(r.level, r.entry_price, r.status) for r in rows] == [
+        (1, 100, "WAITING_ENTRY"), (2, 90, "WAITING_ENTRY"), (3, 80, "WAITING_ENTRY")]
+    assert len({r.group_key for r in rows}) == 1
+
+
+def test_refresh_win_tetap_dipantau_sampai_h30(s):
+    [p] = parse_message("Signal Name: #BSJP\nStock: DEWI\nSignal Price: 298", datetime(2026, 11, 2, 18, tzinfo=WIB))
+    [sig] = ingest(s, ch(s, "bot-2"), p)
+    bars = days(date(2026, 11, 2), [(300, 295, 298), (306, 297, 304)] + [(310, 300, 305)] * 28)
+    src = FakeSource(daily={"DEWI": bars})
+    refresh_signal(s, sig, src, now=datetime(2026, 11, 5, 17, tzinfo=WIB))
+    assert sig.status == "WIN" and sig.tp_hit_day == 2 and sig.closed_at is None
+    refresh_signal(s, sig, src, now=datetime(2026, 12, 20, 17, tzinfo=WIB))
+    assert sig.days_tracked == 30 and sig.closed_at is not None and sig.peak_high == 310
+
+
+def test_lose_tidak_diputuskan_saat_bursa_masih_buka(s):
+    [p] = parse_message("Signal Name: #BSJP\nStock: KOTA\nSignal Price: 100", datetime(2026, 11, 2, 18, tzinfo=WIB))
+    [sig] = ingest(s, ch(s, "bot-2"), p)
+    bars = days(date(2026, 11, 2), [(101, 95, 99)] * 30)
+    src = FakeSource(daily={"KOTA": bars})
+    refresh_signal(s, sig, src, now=datetime.combine(bars[-1].time, datetime.min.time(), WIB).replace(hour=11))
+    assert sig.status == "TRACKING" and sig.closed_at is None
+    refresh_signal(s, sig, src, now=datetime.combine(bars[-1].time, datetime.min.time(), WIB).replace(hour=17))
+    assert sig.status == "LOSE"
+
+
+def test_import_csv_bersihkan_duplikat_dan_data_rusak(s, tmp_path):
+    path = tmp_path / "lama.csv"
+    head = ["No", "Tanggal Sinyal", "Jam (WIB)", "Channel", "Kode Saham", "Nama Sinyal", "Harga Entry (Rp)",
+            "Max Gain (H1-H30) (%)", "Status", "Catatan"]
+    rows = [
+        [1, "16/12/2026", "09:47", "Bot 1", "ASLI", "ARB HUNTER 6", "181", "2.21%", "WIN", "URL: https://datasaham.id/fba/553636"],
+        [2, "16/12/2026", "09:47", "Bot 1", "ASLI", "ARB HUNTER 6", "181", "2.21%", "WIN", "URL: https://datasaham.id/fba/553636"],
+        [3, "06/12/2026", "16:31", "Bot 1", "ADRO", "BUY", "3", "86,900.00%", "WIN", "Telegram Alert (BUY)"],
+        [4, "16/12/2026", "08:50", "Bot 2", "ASPR", "BSJP", "270", "5.93%", "WIN", "Manual Alert"],
+        [5, "05/11/2026", "11:38", "Bot 3", "SGER", "Swing Trade", "610", "13.11%", "WIN", "Telegram Alert (Swing Trade)"],
+    ]
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(head)
+        w.writerows(rows)
+    rep = import_csv(s, str(path))
+    assert (rep.imported, rep.duplicate, len(rep.skipped)) == (3, 1, 1)
+    assert s.scalar(select(func.count(Signal.id))) == 3
+    swing = s.scalar(select(Signal).where(Signal.stock == "SGER"))
+    assert swing.signal_family == "SWING" and swing.source == "migrasi"

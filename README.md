@@ -1,22 +1,40 @@
 # Ultrascan Alert Tracker
 
-## Jalan lokal
+## Jalan lokal (fish)
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate
+```fish
+python3 -m venv .venv
+source .venv/bin/activate.fish        # bash/zsh: source .venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -q
 ```
 
+## Coba dengan data asli
+
+```fish
+# 1. Import CSV web lama (data dobel dan data rusak otomatis dilewati)
+python -m app.importer path/ke/sinyal-semua-channel.csv
+
+# 2. Ambil harga Yahoo dan hitung H0-H30 semua sinyal yang belum selesai
+python -m app.jobs refresh
+```
+
+Database default: `data/ultrascan.sqlite3`. Untuk PostgreSQL isi `DATABASE_URL` di `.env`.
+
 ## Struktur
 
-- `app/parser.py`  : baca pesan Telegram (Formula DSI, BSJP, BOW, Swing, Investasi)
-- `app/tracker.py` : hitung H0-H30, WIN/LOSE, entry bertahap BOW, drawdown, floating
-- `app/models.py`  : tabel database (channel, profil sinyal, sinyal, histori harian, cache harga)
+- `app/parser.py`   : baca pesan Telegram (Formula DSI, BSJP, BOW, Swing, Investasi)
+- `app/tracker.py`  : hitung H0-H30, WIN/LOSE, entry bertahap BOW, drawdown, floating
+- `app/models.py`   : tabel database
+- `app/db.py`       : koneksi + profil default per jenis sinyal (sesuai juknis) + channel default
+- `app/prices.py`   : sumber harga Yahoo Finance (.JK)
+- `app/service.py`  : simpan sinyal dan hitung ulang hasil tracking
+- `app/importer.py` : import CSV web lama
+- `app/jobs.py`     : job refresh terjadwal
 
 ## Aturan
 
-- WIN: high menyentuh TP (default +1,5%, dibulatkan ke fraksi BEI) kapan saja H0-H30
-- LOSE: hanya setelah 30 hari bursa tanpa menyentuh TP
+- WIN: high menyentuh TP (+1,5%, ditampilkan sesuai fraksi BEI) kapan saja H0-H30, tetap dipantau sampai H30
+- LOSE: hanya setelah 30 hari bursa tanpa menyentuh TP, tidak diputuskan saat bursa masih buka
 - H0: high setelah jam alert sampai bursa tutup
 - BOW: tiap level baru mulai dihitung saat harga menyentuh level itu

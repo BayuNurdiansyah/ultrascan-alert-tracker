@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import os
+
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import settings
+from app.models import Base, Channel, SignalProfile
+
+
+def make_engine(url: str | None = None):
+    url = url or settings.database_url
+    if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
+        os.makedirs(os.path.dirname(url.removeprefix("sqlite:///")) or ".", exist_ok=True)
+    return create_engine(url, future=True)
+
+
+engine = make_engine()
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+# Profil default dari juknis + keputusan client (TP 1,5%, LOSE setelah H30)
+DEFAULT_PROFILES = [
+    dict(family="SCALP", timeframe="15m", notes="Haka max 2 tik dari harga alert. Best time 09.00-10.00. SL MA20 lalu MA60 TF 15 menit. Hindari papan akselerasi dan emiten lelet."),
+    dict(family="ARB HUNTER", timeframe="2h", notes="Haka max 1 tik di atas alert. Utamakan alert 09.00-09.30. SL MA20 lalu MA60 TF 2 jam. Hindari saat IHSG drop parah."),
+    dict(family="BSJP", timeframe="30m", notes="Harapan gap up besok. SL MA20 lalu MA60 TF 30 menit. Hindari potensi UMA/suspend dan emiten lelet."),
+    dict(family="SWING", timeframe="1d", notes="MA20 dan MA60 TF 1 day."),
+    dict(family="BOW", timeframe="1d", notes="Beli bertahap. MA20 dan MA60 TF 1 day."),
+    dict(family="INVESTASI", timeframe="1d", notes="MA20 dan MA60 TF 1 day."),
+    dict(family="LAINNYA", timeframe="1d", notes=""),
+]
+
+DEFAULT_CHANNELS = [
+    dict(slug="bot-1", name="Ultrascan Alert", mode="track", session_name="hp1", source_chat="DataSaham0Bot",
+         forward_header="Ultrascan Alert"),
+    dict(slug="bot-2", name="Manual BSJP & BOW", mode="track", session_name="hp1"),
+    dict(slug="scantra", name="SCANTRA - FULL ACCESS", mode="forward", session_name="hp2",
+         source_chat="DataSaham0Bot", forward_header="Scantra - FULL ACCESS", is_public=False),
+]
+
+
+def init_db(eng=None) -> None:
+    eng = eng or engine
+    Base.metadata.create_all(eng)
+    with Session(eng) as s:
+        for p in DEFAULT_PROFILES:
+            if not s.scalar(select(SignalProfile).where(SignalProfile.family == p["family"],
+                                                        SignalProfile.name.is_(None))):
+                s.add(SignalProfile(tp_pct=settings.default_tp_pct, track_days=settings.track_days, **p))
+        for c in DEFAULT_CHANNELS:
+            if not s.scalar(select(Channel).where(Channel.slug == c["slug"])):
+                s.add(Channel(**c))
+        s.commit()
