@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Kelola · Ultrascan{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Kelola sistem</h1></div>
+
+<div class="admin-grid">
+  <section class="glass" id="input"><div class="hd">{{ icon('plus') }}<h2>Input sinyal manual</h2></div>
+    <div class="bd">
+      <form method="post" action="/admin/sinyal/baru" class="form-grid">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="f">Channel<select name="channel_id">{% for c in all_channels if c.mode == 'track' %}
+          <option value="{{ c.id }}" {{ 'selected' if c.slug == 'bot-2' }}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="f">Jenis sinyal<input name="signal_name" list="jenis" placeholder="BSJP" required>
+          <datalist id="jenis">{% for j in ['BSJP','BOW','SWING','INVESTASI','SCALP 1','SCALP 2','SCALP 3','SCALP 4','SCALP 5','ARB HUNTER 1','ARB HUNTER 2','ARB HUNTER 3','ARB HUNTER 4','ARB HUNTER 5','ARB HUNTER 6'] %}<option value="{{ j }}">{% endfor %}</datalist></label>
+        <label class="f">Kode emiten<input name="stock" maxlength="4" placeholder="DEWI" autocapitalize="characters" required></label>
+        <label class="f">Waktu alert<input type="datetime-local" name="waktu" value="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
+        <label class="f">Harga (Buy 1)<input name="price1" inputmode="numeric" placeholder="298" required></label>
+        <label class="f">Buy 2 (khusus BOW)<input name="price2" inputmode="numeric" placeholder="opsional"></label>
+        <label class="f">Buy 3 (khusus BOW)<input name="price3" inputmode="numeric" placeholder="opsional"></label>
+        <div class="f" style="align-self:end"><button class="btn" style="width:100%">{{ icon('save') }} Simpan sinyal</button></div>
+      </form>
+      <p class="faint" style="font-size:12px;margin:10px 0 0">Sinyal BOW dengan beberapa harga disimpan per level, dan tiap level baru dihitung saat harganya tersentuh.</p>
+    </div></section>
+
+  <section class="glass" id="simulasi"><div class="hd">{{ icon('play-circle') }}<h2>Tempel teks alert</h2></div>
+    <div class="bd">
+      <form method="post" action="/admin/simulasi" style="display:grid;gap:10px">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="f">Channel tujuan<select name="channel_id">{% for c in all_channels if c.mode == 'track' %}
+          <option value="{{ c.id }}" {{ 'selected' if preview and preview.channel_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="f">Teks alert dari Telegram<textarea name="text" placeholder="[17/12/2026 09:46:30] Formula-based alert&#10;Name: ARB HUNTER - SCANTRA&#10;New: /PICO:133&#10;https://datasaham.id/fba/553636" required>{{ preview.text if preview else '' }}</textarea></label>
+        {% if preview and preview.rows %}<div class="preview"><b>Terbaca {{ preview.rows|length }} sinyal:</b>
+          {% for p in preview.rows %}<div><b class="num" style="font-size:17px">{{ p.stock }}</b> {{ p.name }}, harga {{ p.prices }}, {{ p.time }}</div>{% endfor %}</div>{% endif %}
+        <div class="actions"><button class="btn ghost" name="action" value="cek">{{ icon('eye') }} Cek hasil baca</button>
+          <button class="btn" name="action" value="simpan">{{ icon('save') }} Simpan ke channel</button></div>
+      </form>
+    </div></section>
+
+  <section class="glass" id="member"><div class="hd">{{ icon('key-round') }}<h2>Akun member</h2></div>
+    <div class="bd" style="display:grid;gap:12px">
+      <div class="muted" style="font-size:13px">Username <b style="color:var(--text)">{{ member_user }}</b>. Password berganti otomatis setiap awal bulan. Bagikan ke member aktif.</div>
+      <div class="secret"><b id="pw">{{ member_pw }}</b>
+        <button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('pw').textContent);this.textContent='Tersalin'">{{ icon('copy') }} Salin</button></div>
+      <div class="faint" style="font-size:12px">Berlaku untuk bulan {{ member_month }}.</div>
+      <form method="post" action="/admin/member/ganti" onsubmit="return confirm('Ganti password member sekarang? Password lama langsung tidak bisa dipakai untuk login.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost sm">{{ icon('refresh-cw') }} Ganti password sekarang</button></form>
+    </div></section>
+
+  <section class="glass" id="channel"><div class="hd">{{ icon('radio') }}<h2>Channel</h2></div>
+    <div class="bd" style="display:grid;gap:12px">
+      {% for c in all_channels %}
+      <form method="post" action="/admin/channel/{{ c.id }}" class="form-grid" style="padding-bottom:12px;border-bottom:1px solid var(--edge)">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="f">Nama tampilan<input name="name" value="{{ c.name }}"></label>
+        <label class="f">Delay publik (menit)<input type="number" name="delay" min="0" max="1440" value="{{ c.public_delay_minutes }}" {{ 'disabled' if c.mode != 'track' }}></label>
+        <div class="full" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="faint" style="font-size:12px">{{ 'Dibaca dan dihitung' if c.mode == 'track' else 'Hanya diteruskan' }} · akun {{ c.session_name }} · sumber {{ c.source_chat or 'belum diatur' }}</span>
+          <button class="btn ghost sm">{{ icon('save') }} Simpan</button></div>
+      </form>{% endfor %}
+    </div></section>
+
+  <section class="glass" id="profil" style="grid-column:1/-1"><div class="hd">{{ icon('target') }}<h2>Aturan per jenis sinyal</h2>
+    <span class="faint" style="font-size:12px">Target dan time frame dipakai tracking dan analisa AI</span></div>
+    <div class="bd">
+      {% for p in profiles %}
+      <form method="post" action="/admin/profil/{{ p.id }}" class="prof">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="n">{{ p.family }}{% if p.name %} · {{ p.name }}{% endif %}</span>
+        <label class="f">Target %<input type="number" step="0.1" min="0.1" name="tp_pct" value="{{ p.tp_pct }}"></label>
+        <label class="f">Time frame<select name="timeframe">{% for tf in ['15m','30m','1h','2h','1d'] %}<option {{ 'selected' if p.timeframe == tf }}>{{ tf }}</option>{% endfor %}</select></label>
+        <label class="f wide">Catatan analisa (juknis)<div style="display:flex;gap:8px"><input name="notes" value="{{ p.notes or '' }}">
+          <input type="hidden" name="entry_wait_days" value="{{ p.entry_wait_days }}"><button class="btn ghost sm" aria-label="Simpan {{ p.family }}">{{ icon('save') }}</button></div></label>
+      </form>{% endfor %}
+    </div></section>
+</div>
+{% endblock %}

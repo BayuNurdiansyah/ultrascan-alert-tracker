@@ -3,48 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0d13">
+  <meta name="theme-color" content="#0b1020">
   <title>{% block title %}Ultrascan{% endblock %}</title>
+  <link rel="icon" href="/static/logo-mark.png">
+  <link rel="preload" href="/static/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
   <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
+{% block body %}
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="brand-mark">US</div><div>ULTRASCAN<small>COMMUNITY</small></div></div>
-    <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('layout-dashboard') }} Dashboard</a>
-    <h6>CHANNEL</h6>
+    <a href="/" class="logo"><img src="/static/logo-mark.png" alt=""><div><b>ULTRASCAN</b><span>Community</span></div></a>
     {% for c in channels %}
-    <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio') }} {{ c.name }}</a>
+    <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio' if c.slug == 'bot-1' else 'list') }} {{ c.name }}</a>
     {% endfor %}
-    <h6>AKSES</h6>
-    {% if role == 'umum' %}<a href="#">{{ icon('log-in') }} Login member</a>{% else %}<a href="#">{{ icon('log-out') }} Keluar</a>{% endif %}
-  </aside>
-  <div>
-    <div class="top">
-      <div class="brand"><div class="brand-mark">US</div><div>ULTRASCAN</div></div>
-      <div class="grow"></div>
-      <span class="role">{{ {'admin':'Admin','member':'Member','umum':'Publik'}[role] }}</span>
-      <button class="btn-ghost" onclick="toggleTheme()" aria-label="Ganti tema">{{ icon('sun') }}</button>
+    {% if role == 'admin' %}
+    <div class="group">Admin</div>
+    <a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }} Kelola sistem</a>
+    <a href="/admin#input">{{ icon('plus') }} Input sinyal</a>
+    {% endif %}
+    <div class="foot">
+      {% if role == 'umum' %}<a href="/login?next={{ path }}">{{ icon('log-in') }} Masuk member</a>
+      {% else %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost sm" style="width:100%">{{ icon('log-out') }} Keluar</button></form>{% endif %}
     </div>
-    <main>{% block main %}{% endblock %}</main>
+  </aside>
+  <div class="content">
+    <div class="top">
+      <a href="/" class="logo"><img src="/static/logo-mark.png" alt=""><div><b>ULTRASCAN</b></div></a>
+      <div class="grow"></div>
+      {% if role == 'admin' %}<span class="who admin">{{ icon('shield') }} Admin</span>
+      {% elif role == 'member' %}<span class="who member">{{ icon('circle-check') }} Member</span>
+      {% else %}<a class="who" href="/login?next={{ path }}">{{ icon('log-in') }} Masuk</a>{% endif %}
+      <button class="icon-btn" onclick="toggleTheme()" aria-label="Ganti tema terang atau gelap">{{ icon('sun') }}</button>
+    </div>
+    <main>
+      {% if flash %}<div class="flash {{ flash.kind }}">{{ icon('circle-check' if flash.kind == 'ok' else 'triangle-alert') }} {{ flash.msg }}</div>{% endif %}
+      {% block main %}{% endblock %}
+    </main>
   </div>
 </div>
 <nav class="bottom-nav">
-  <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('home') }}Alert</a>
+  <a href="/channel/bot-1" class="{{ 'on' if ch and ch.slug == 'bot-1' else '' }}">{{ icon('radio') }}Alert</a>
   <a href="/channel/bot-2" class="{{ 'on' if ch and ch.slug == 'bot-2' else '' }}">{{ icon('list') }}Manual</a>
-  <a href="#analisa">{{ icon('chart-column') }}Analisa</a>
-  <a href="#">{{ icon('log-in') }}{{ 'Login' if role == 'umum' else 'Akun' }}</a>
+  {% if role == 'admin' %}<a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }}Kelola</a>
+  {% else %}<a href="{{ path }}#analisa">{{ icon('chart-column') }}Analisa</a>{% endif %}
+  {% if role == 'umum' %}<a href="/login?next={{ path }}">{{ icon('log-in') }}Masuk</a>
+  {% else %}<a href="#" onclick="document.getElementById('lo').submit();return false">{{ icon('log-out') }}Keluar</a>{% endif %}
 </nav>
+<form id="lo" method="post" action="/logout" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% endblock %}
 <script src="/static/vendor/chart.umd.min.js"></script>
 <script>
 function toggleTheme(){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){};location.reload()}
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-Chart.defaults.color=css('--muted');Chart.defaults.borderColor=css('--line');
-Chart.defaults.font.family=css('--sans');Chart.defaults.font.size=11;
-Chart.defaults.plugins.legend.display=false;
-Chart.defaults.plugins.tooltip.backgroundColor=css('--panel-2');Chart.defaults.plugins.tooltip.borderColor=css('--line-2');
-Chart.defaults.plugins.tooltip.borderWidth=1;Chart.defaults.plugins.tooltip.titleColor=css('--text');Chart.defaults.plugins.tooltip.bodyColor=css('--text');
+if(window.Chart){Chart.defaults.color=css('--muted');Chart.defaults.borderColor=css('--edge');
+Chart.defaults.font.family='Manrope, system-ui';Chart.defaults.font.size=11;Chart.defaults.plugins.legend.display=false;
+Object.assign(Chart.defaults.plugins.tooltip,{backgroundColor:css('--ink-2'),borderColor:css('--edge-2'),borderWidth:1,titleColor:css('--text'),bodyColor:css('--text'),padding:10,cornerRadius:10});
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)Chart.defaults.animation=false;}
+function grad(ctx,color){const c=ctx.chart.ctx,a=ctx.chart.chartArea;if(!a)return color;const g=c.createLinearGradient(0,a.bottom,0,a.top);g.addColorStop(0,color+'55');g.addColorStop(1,color);return g}
 </script>
 {% block scripts %}{% endblock %}
 </body>

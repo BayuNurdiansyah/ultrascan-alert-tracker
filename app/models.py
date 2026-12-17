@@ -111,3 +111,10 @@ class DailyBar(Base):
     low: Mapped[int] = mapped_column(Integer)
     close: Mapped[int] = mapped_column(Integer)
     volume: Mapped[int] = mapped_column(BigInteger)
+
+
+class Setting(Base):
+    """Pengaturan sederhana key-value (password member bulanan, dll)."""
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)

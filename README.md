@@ -62,8 +62,16 @@ Di server keduanya dijalankan sebagai service (systemd) supaya nyala 24 jam.
 
 ## Dashboard
 
+Isi `ADMIN_PASSWORD` dan `SECRET_KEY` di `.env`, lalu:
+
 ```fish
-DEV_ROLE=admin uvicorn app.web.main:app --reload --port 8000
+uvicorn app.web.main:app --reload --port 8000
 ```
 
-Buka http://localhost:8000. `DEV_ROLE` sementara sebelum modul login: `admin`, `member`, atau `umum` (umum melihat data dengan delay).
+Buka http://localhost:8000.
+
+- Publik (tanpa login): data dengan delay, tanpa analisa AI
+- Member: username `member`, password berganti otomatis tiap bulan (lihat di halaman Kelola)
+- Admin: username dari `ADMIN_USERNAME`, bisa input/ubah/hapus sinyal, tempel teks alert, atur delay, aturan per jenis sinyal
+
+`DEV_ROLE=admin` di `.env` melewati login, hanya untuk pengembangan.

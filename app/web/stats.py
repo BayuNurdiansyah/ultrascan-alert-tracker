@@ -88,6 +88,7 @@ class Summary:
     spark_win: list[int] = field(default_factory=list)
     spark_winrate: list[float] = field(default_factory=list)
     spark_tracking: list[int] = field(default_factory=list)
+    spark_gain: list[float] = field(default_factory=list)
 
 
 def summary(rows: list[Signal], today: date, days: int = 14) -> Summary:
@@ -115,6 +116,8 @@ def summary(rows: list[Signal], today: date, days: int = 14) -> Summary:
         sm.spark_total.append(len(rs))
         sm.spark_win.append(w)
         sm.spark_tracking.append(sum(1 for r in rs if r.status == "TRACKING"))
+        g = [r.max_gain_pct for r in rs if r.max_gain_pct is not None]
+        sm.spark_gain.append(round(sum(g) / len(g), 2) if g else 0.0)
         sm.spark_winrate.append(round(w / (w + lo) * 100, 1) if w + lo else 100.0 if w else 0.0)
     return sm
 

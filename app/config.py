@@ -16,7 +16,11 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = ""
 
-    dev_role: str = "umum"               # sementara sebelum modul login: admin | member | umum
+    dev_role: str = ""                   # hanya untuk pengembangan: paksa role admin | member | umum
+    admin_username: str = "admin"
+    admin_password: str = ""             # WAJIB diisi di .env sebelum dipakai
+    secret_key: str = "ganti-dengan-teks-acak-panjang"
+    member_username: str = "member"
     brand_name: str = "Ultrascan"
 
     default_tp_pct: float = 1.5
