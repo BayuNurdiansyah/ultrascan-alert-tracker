@@ -66,8 +66,7 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     # Alert malam/akhir pekan: hari bursa berikutnya jadi H1, jendelanya ikut bergeser 1 hari.
     follow_days = prof.track_days - 1
     after_close = alert_t.hour * 60 + alert_t.minute >= 16 * 60 or alert_t.weekday() >= 5
-    after_alert_bars = [b for b in intraday if b.time >= alert_t]
-    window_bars = follow_days + (1 if after_close and not after_alert_bars else 0)
+    window_bars = follow_days + (1 if after_close else 0)
     # Candle hari ini hanya "belum final" kalau masih di dalam jendela 30 hari
     market_open_today = market_open_today and len(daily) <= window_bars
     r = track(sig.entry_price, alert_t, tp_pct, intraday, daily, track_days=follow_days,

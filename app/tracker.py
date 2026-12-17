@@ -77,7 +77,9 @@ def track(entry: int, alert_time: datetime, tp_pct: float, intraday: list[Bar], 
     res = TrackResult(status="TRACKING", tp_price=tp)
 
     # 1. Tentukan titik entry
-    after_alert = [b for b in intraday if b.time >= alert_time]
+    # Alert jam 16:00 ke atas / akhir pekan: hari alert tidak dihitung, hari bursa berikutnya = H1
+    after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
+    after_alert = [] if after_close else [b for b in intraday if b.time >= alert_time]
     start_intraday: list[Bar] = after_alert
     start_daily = daily
     day_offset = 0  # hari ke berapa entry terjadi (0 = hari alert)
@@ -103,9 +105,7 @@ def track(entry: int, alert_time: datetime, tp_pct: float, intraday: list[Bar], 
             start_intraday = [Bar(b.time, b.high, min(b.low, entry), b.close)]
     else:
         res.entry_time = alert_time
-        # Alert di luar jam bursa (malam/akhir pekan): hari bursa berikutnya menjadi H1
-        after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
-        if not start_intraday and after_close and daily:
+        if after_close and daily:
             b = daily[0]
             start_intraday = [Bar(b.time, b.high, b.low, b.close)]
             start_daily = daily[1:]

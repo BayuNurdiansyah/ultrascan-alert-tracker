@@ -90,7 +90,8 @@ def test_alert_1601_ada_intraday_sebelum_alert_tidak_lose_dini(s):
     [p] = parse_message("Signal Name: #SCALP 5\nStock: SMIL\nSignal Price: 424", alert)
     [sig] = ingest(s, ch(s, "bot-1"), p)
     bars = days(date(2026, 11, 5), [(426, 420, 422)] * 30)   # 30 hari setelah alert, terakhir = hari ini
-    pagi = [B(datetime(2026, 11, 5, 10, 0, tzinfo=WIB), 426, 420, 422)]
+    pagi = [B(datetime(2026, 11, 5, 10, 0, tzinfo=WIB), 426, 420, 422),
+            B(datetime(2026, 11, 5, 16, 5, tzinfo=WIB), 430, 424, 425)]   # candle sesi penutupan
     src = FakeSource(daily={"SMIL": bars}, intraday={("SMIL", date(2026, 11, 5)): pagi})
     now = datetime.combine(bars[-1].time, datetime.min.time(), WIB)
     refresh_signal(s, sig, src, now=now.replace(hour=14))
