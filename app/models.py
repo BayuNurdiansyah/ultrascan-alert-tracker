@@ -22,6 +22,7 @@ class Channel(Base):
     source_chat: Mapped[str | None] = mapped_column(String(100))        # DataSaham0Bot / id channel manual
     forward_to: Mapped[str | None] = mapped_column(String(100))         # id channel tujuan
     forward_header: Mapped[str | None] = mapped_column(String(100))     # opsional; nama channel sudah tampil otomatis di Telegram
+    forward_style: Mapped[str] = mapped_column(String(10), default="asli")  # asli | samaran (format ulang, tanpa link sumber)
     public_delay_minutes: Mapped[int] = mapped_column(Integer, default=120)
     is_public: Mapped[bool] = mapped_column(Boolean, default=True)
     signals: Mapped[list[Signal]] = relationship(back_populates="channel")

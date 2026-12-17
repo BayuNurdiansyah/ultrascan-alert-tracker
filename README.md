@@ -46,6 +46,7 @@ cp .env.example .env                  # isi TG_API_ID dan TG_API_HASH
 python -m app.userbot login hp1       # sekali, masukkan nomor HP dan kode OTP
 python -m app.userbot chats hp1       # lihat ID channel
 python -m app.userbot set bot-1 source=ID_SUMBER to=ID_TUJUAN
+python -m app.userbot set bot-1 format=samaran   # alert ditulis ulang, tanpa link dan format DSI
 python -m app.userbot run
 ```
 

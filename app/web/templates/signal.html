@@ -9,7 +9,7 @@
     <div class="code">{{ sig.stock }}</div>
     <div class="sub"><span>{{ sig.signal_name }}{% if sig.signal_family == 'BOW' %} · Buy {{ sig.level }}{% endif %}</span>
       <span>{{ t.strftime('%d/%m/%Y, %H:%M') }} WIB</span><span class="st {{ sig.status }}">{{ status_text(sig) }}</span>
-      {% if sig.url %}<a href="{{ sig.url }}" target="_blank" rel="noopener" style="text-decoration:underline">Buka di datasaham.id</a>{% endif %}</div>
+      {% if sig.url and role == 'admin' %}<a href="{{ sig.url }}" target="_blank" rel="noopener" style="text-decoration:underline">Buka di datasaham.id</a>{% endif %}</div>
   </div>
   <div class="facts">
     <div class="fact"><span>Harga sinyal</span><b>{{ rp(sig.entry_price) }}</b></div>

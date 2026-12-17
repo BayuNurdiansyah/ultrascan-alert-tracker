@@ -48,9 +48,25 @@ DEFAULT_CHANNELS = [
 ]
 
 
+# Kolom yang ditambahkan setelah database pertama dibuat (create_all tidak menambah kolom ke tabel lama)
+_LATE_COLUMNS = {"channels": {"forward_style": "VARCHAR(10) NOT NULL DEFAULT 'asli'"}}
+
+
+def _add_missing_columns(eng) -> None:
+    from sqlalchemy import inspect, text
+    insp = inspect(eng)
+    with eng.begin() as conn:
+        for table, cols in _LATE_COLUMNS.items():
+            have = {c["name"] for c in insp.get_columns(table)}
+            for name, ddl in cols.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
+
 def init_db(eng=None) -> None:
     eng = eng or engine
     Base.metadata.create_all(eng)
+    _add_missing_columns(eng)
     with Session(eng) as s:
         for p in DEFAULT_PROFILES:
             if not s.scalar(select(SignalProfile).where(SignalProfile.family == p["family"],

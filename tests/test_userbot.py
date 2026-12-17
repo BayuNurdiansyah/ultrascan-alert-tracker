@@ -31,3 +31,32 @@ def test_pesan_biasa_tetap_diteruskan_tidak_disimpan():
     ch = Channel(slug="bot-1", name="x", mode="track", forward_to="-1001", forward_header=None)
     act = build_action(ch, "#PREOPENING KOSONG", NOW)
     assert act.forward_text == "#PREOPENING KOSONG" and act.signals == []
+
+
+def test_samaran_tulis_ulang_tanpa_jejak_sumber():
+    ch = Channel(slug="bot-1", name="x", mode="track", forward_to="-1001", forward_header=None, forward_style="samaran")
+    act = build_action(ch, DSI + "\u200b", NOW)
+    f = act.forward_text
+    assert "datasaham" not in f and "Formula" not in f and "/PICO" not in f and "SCANTRA" not in f
+    assert "\u200b" not in f
+    assert "ARB HUNTER 6" in f and "PICO  133" in f and "Target 135 (+1.5%)" in f and "15 Des 09:46 WIB" in f
+    assert [s.stock for s in act.signals] == ["PICO"]
+
+
+def test_samaran_pesan_non_alert_tidak_diteruskan():
+    ch = Channel(slug="scantra", name="x", mode="forward", forward_to="-1002", forward_style="samaran")
+    act = build_action(ch, "#PREOPENING KOSONG", NOW)
+    assert act.forward_text is None and act.signals == []
+
+
+def test_samaran_forward_only_tidak_disimpan_dan_bow_bertingkat():
+    ch = Channel(slug="scantra", name="x", mode="forward", forward_to="-1002", forward_header="SCANTRA", forward_style="samaran")
+    act = build_action(ch, "Singnal Name: #BOW\nStock: UNIQ\nBuy 1 : 100\nBuy 2 : 90\nBuy 3 : 80", NOW)
+    assert act.signals == []
+    assert act.forward_text.startswith("SCANTRA\n") and "Buy 2  90" in act.forward_text
+
+
+def test_samaran_banyak_emiten_satu_pesan():
+    ch = Channel(slug="bot-1", name="x", mode="track", forward_to="-1001", forward_style="samaran")
+    act = build_action(ch, DSI.replace("/PICO:133", "/PICO:133, /BUMI:1.250"), NOW)
+    assert "PICO  133" in act.forward_text and "BUMI  1.250" in act.forward_text

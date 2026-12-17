@@ -4,6 +4,7 @@ Perintah:
   python -m app.userbot login hp1            login akun (sekali, minta kode OTP)
   python -m app.userbot chats hp1            daftar chat/channel beserta ID-nya
   python -m app.userbot set bot-1 source=ID to=ID header="Ultrascan Alert"
+  python -m app.userbot set bot-1 format=samaran   tulis ulang alert (tanpa link/format DSI)
   python -m app.userbot show                 lihat pengaturan channel
   python -m app.userbot run                  jalankan (semua akun sekaligus)
 """
@@ -15,6 +16,7 @@ import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Callable
 
 from sqlalchemy import select
 
@@ -22,7 +24,8 @@ from app.config import settings
 from app.db import SessionLocal, init_db
 from app.models import Channel
 from app.parser import WIB, ParsedSignal, parse_message
-from app.service import ingest
+from app.service import ingest, profile_for
+from app.tracker import tp_price
 
 log = logging.getLogger("userbot")
 
@@ -35,15 +38,54 @@ class Action:
     new_ids: list[int] | None = None
 
 
-def build_action(channel: Channel, text: str, received_at: datetime) -> Action:
+BULAN = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+
+def _rp(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def format_samaran(signals: list[ParsedSignal], header: str | None,
+                   tp_pct_for: Callable[[ParsedSignal], float]) -> str:
+    """Tulis ulang alert dari data hasil parser. Teks asli, link, dan karakter tersembunyi tidak ikut."""
+    first = signals[0]
+    t = first.alert_time.astimezone(WIB)
+    lines = [header] if header else []
+    lines.append(f"\u26a1 {first.signal_name}")
+    for p in signals:
+        pct = tp_pct_for(p)
+        if len(p.entries) > 1:
+            lines.append(f"\n{p.stock}")
+            for e in p.entries:
+                lines.append(f"Buy {e.level}  {_rp(e.price)}  \u2192 target {_rp(tp_price(e.price, pct))}")
+        else:
+            e = p.entries[0]
+            target = p.tp or tp_price(e.price, pct)
+            lines.append(f"\n{p.stock}  {_rp(e.price)}")
+            lines.append(f"Target {_rp(target)} (+{(target / e.price - 1) * 100:.1f}%)")
+        if p.sl:
+            lines.append(f"SL {_rp(p.sl)}")
+    lines.append(f"\n{t.day} {BULAN[t.month]} {t:%H:%M} WIB")
+    return "\n".join(lines)
+
+
+def build_action(channel: Channel, text: str, received_at: datetime,
+                 tp_pct_for: Callable[[ParsedSignal], float] | None = None) -> Action:
     """Tentukan apa yang dilakukan untuk satu pesan masuk."""
     text = (text or "").strip()
     if not text:
         return Action(None, [])
+    samaran = (channel.forward_style or "asli") == "samaran"
+    parsed = parse_message(text, received_at) if (channel.mode == "track" or samaran) else []
     fwd = None
     if channel.forward_to:
-        fwd = f"{channel.forward_header}\n{text}" if channel.forward_header else text
-    signals = parse_message(text, received_at) if channel.mode == "track" else []
+        if samaran:
+            # Pesan yang bukan alert (tidak terbaca parser) tidak diteruskan, supaya format asli tidak bocor
+            fwd = format_samaran(parsed, channel.forward_header,
+                                 tp_pct_for or (lambda _p: settings.default_tp_pct)) if parsed else None
+        else:
+            fwd = f"{channel.forward_header}\n{text}" if channel.forward_header else text
+    signals = parsed if channel.mode == "track" else []
     return Action(fwd, signals)
 
 
@@ -51,7 +93,8 @@ def handle_message(channel_id: int, text: str, received_at: datetime, msg_id: in
     """Simpan sinyal ke database. Mengembalikan aksi supaya pemanggil bisa meneruskan pesan."""
     with SessionLocal() as s:
         ch = s.get(Channel, channel_id)
-        act = build_action(ch, text, received_at)
+        act = build_action(ch, text, received_at,
+                           lambda p: profile_for(s, p.signal_family, p.signal_name).tp_pct)
         ids = []
         for p in act.signals:
             created = ingest(s, ch, p, tg_message_id=msg_id)
@@ -166,7 +209,7 @@ async def chats(session_name: str) -> None:
 def set_channel(slug: str, pairs: list[str]) -> None:
     init_db()
     fields = {"source": "source_chat", "to": "forward_to", "header": "forward_header", "session": "session_name",
-              "mode": "mode", "delay": "public_delay_minutes", "name": "name"}
+              "mode": "mode", "delay": "public_delay_minutes", "name": "name", "format": "forward_style"}
     with SessionLocal() as s:
         ch = s.scalar(select(Channel).where(Channel.slug == slug))
         if not ch:
@@ -175,6 +218,8 @@ def set_channel(slug: str, pairs: list[str]) -> None:
             k, _, v = p.partition("=")
             if k not in fields:
                 sys.exit(f"Kunci tidak dikenal: {k}. Pilihan: {', '.join(fields)}")
+            if k == "format" and v not in ("asli", "samaran"):
+                sys.exit("format harus asli atau samaran")
             setattr(ch, fields[k], int(v) if k == "delay" else (v or None))
         s.commit()
     show()
@@ -185,7 +230,7 @@ def show() -> None:
     with SessionLocal() as s:
         for c in s.scalars(select(Channel)):
             print(f"{c.slug:8} {c.mode:8} akun={c.session_name:4} source={c.source_chat} to={c.forward_to} "
-                  f"header={c.forward_header!r} delay={c.public_delay_minutes}m")
+                  f"header={c.forward_header!r} format={c.forward_style} delay={c.public_delay_minutes}m")
 
 
 if __name__ == "__main__":
