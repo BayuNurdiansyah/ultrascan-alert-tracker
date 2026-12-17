@@ -19,6 +19,7 @@
     <a href="/channel/{{ c.slug }}" class="{{ 'on' if ch and ch.id == c.id else '' }}">{{ icon('radio' if c.slug == 'bot-1' else 'list') }} {{ c.name }}</a>
     {% endfor %}
     <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }} Video member</a>
+    {% if role != 'umum' %}<a href="/laporan" class="{{ 'on' if path.startswith('/laporan') else '' }}">{{ icon('download') }} Laporan PDF</a>{% endif %}
     {% if role == 'admin' %}
     <div class="group">Admin</div>
     <a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }} Kelola sistem</a>

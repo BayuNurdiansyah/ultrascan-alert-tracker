@@ -170,3 +170,14 @@ def test_panggilan_openai_dan_gemini_bentuk_request():
     assert seen[1].headers["x-goog-api-key"] == "g" and "gemini-2.5-flash:generateContent" in str(seen[1].url)
     with pytest.raises(RuntimeError):
         ai.call_ai("sys", "p", provider="gemini", api_key="")
+
+
+def test_periode_laporan():
+    from datetime import date
+    from app.report import month_of, parse_period, week_of
+    w = week_of(date(2026, 12, 17))
+    assert (w.start, w.end) == (date(2026, 12, 14), date(2026, 12, 20)) and w.label == "14 - 20 Desember 2026"
+    m = month_of(date(2026, 2, 10))
+    assert (m.start, m.end) == (date(2026, 2, 1), date(2026, 2, 28)) and m.label == "Februari 2026"
+    assert parse_period("bulan", "2026-12").end == date(2026, 12, 31)
+    assert week_of(date(2026, 12, 30)).label == "28 Desember 2026 - 3 Januari 2027"

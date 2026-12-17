@@ -153,3 +153,19 @@ def test_video_hanya_diputar_member(monkeypatch):
     html = c.get("/video?v=1").text
     assert "dQw4w9WgXcQ" in html and "Tambah video" not in html
     assert c.get("/video?v=99").status_code == 404
+
+
+def test_laporan_pdf_member_saja(monkeypatch):
+    c = _client(monkeypatch, "member")
+    html = c.get("/laporan").text
+    assert "Mingguan" in html and "Bulanan" in html
+    today = datetime.now(WIB).date()
+    r = c.get(f"/laporan/bot-1/minggu/{today.isoformat()}.pdf")
+    assert r.status_code == 200 and r.content[:4] == b"%PDF" and r.headers["content-type"] == "application/pdf"
+    assert c.get(f"/laporan/bot-1/bulan/{today:%Y-%m}.pdf").content[:4] == b"%PDF"
+    assert c.get("/laporan/bot-1/tahun/2026.pdf").status_code == 404
+    assert c.get("/laporan/scantra/bulan/2026-12.pdf").status_code == 404
+    import app.web.main as m
+    monkeypatch.setattr(m, "role_of", lambda r: "umum")
+    assert c.get("/laporan/bot-1/bulan/2026-12.pdf", follow_redirects=False).status_code == 303
+    assert "Laporan PDF" not in c.get("/channel/bot-1").text

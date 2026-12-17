@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Laporan PDF · Ultrascan{% endblock %}
+{% block main %}
+<div class="page-head"><h1>Laporan PDF</h1><span class="grow"></span>
+  <div class="chips">{% for c in channels %}<a href="/laporan?channel={{ c.slug }}" class="{{ 'on' if c.id == sel.id }}">{{ c.name }}</a>{% endfor %}</div>
+</div>
+<div class="rep-grid">
+  {% for title, items in [('Mingguan', weeks), ('Bulanan', months)] %}
+  <section class="glass"><div class="hd">{{ icon('calendar') }}<h2>{{ title }}</h2></div>
+    <div class="bd rep-list">
+      {% for p in items %}
+      <a class="rep-item" href="/laporan/{{ sel.slug }}/{{ p.kind }}/{{ p.start.isoformat() if p.kind == 'minggu' else p.start.strftime('%Y-%m') }}.pdf" target="_blank" rel="noopener">
+        <span><b>{{ p.label }}</b>
+          {% if p.start <= today <= p.end %}<small class="run">Periode berjalan</small>{% endif %}</span>
+        {{ icon('download') }}</a>
+      {% endfor %}
+    </div></section>
+  {% endfor %}
+</div>
+<p class="faint" style="font-size:12px;margin:12px 2px 0">Laporan berisi alert yang muncul di periode itu dengan status terbaru saat diunduh. Sinyal yang masih tracking bisa berubah jadi win atau lose, jadi unduh ulang untuk angka terbaru.</p>
+{% endblock %}
