@@ -70,3 +70,16 @@ def test_alert_malam_hari_berikutnya_jadi_h1():
 def test_bow_kadaluarsa():
     r = track(80, ALERT, 1.5, [], daily([(98, 85, 90)] * 5), wait_entry=True, entry_wait_days=5)
     assert r.status == "EXPIRED"
+
+
+def test_tp_tersimpan_tidak_dibulatkan_ulang():
+    # 418 -> TP 426. Dari persen 1,9139% bisa jadi 426,0000001 lalu dibulatkan ke 428 (bug lama)
+    r = track(418, ALERT, None, [], daily([(426, 418, 420)]), tp=426)
+    assert r.status == "WIN" and r.tp_price == 426
+
+
+def test_candle_5_menit_yang_memuat_jam_alert_ikut_dihitung():
+    alert = datetime(2026, 12, 15, 9, 26, tzinfo=WIB)
+    bars = intraday([(9, 20, 430, 425, 426), (9, 25, 424, 421, 422), (9, 30, 423, 420, 421)])
+    r = track(424, alert, 1.5, bars, [])
+    assert r.h0_high == 424          # candle 09:25 memuat 09:26, candle 09:20 tetap diabaikan

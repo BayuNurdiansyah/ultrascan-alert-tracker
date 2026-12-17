@@ -84,6 +84,11 @@ def main(path: str) -> None:
                 detail["sebelum jam alert"].append(
                     f"{label} | lama: H1 {old_h1} peak {old_peak} {old_status} | baru: H1 {x.h0_high} peak {x.peak_high} {x.status}")
                 continue
+            # Client pakai TP 1,5%, web lama 1,6%: high di antara keduanya jadi WIN di sistem baru
+            if same_peak and old_status == "TRACKING" and x.status == "WIN" and old_peak < x.entry_price * 1.016:
+                cats["TP 1,5% (web lama 1,6%)"] += 1
+                detail["tp 1,5% vs 1,6%"].append(f"{label} | peak {x.peak_high}, TP baru {x.tp_price}")
+                continue
             # Tracking selesai hari ini (web lama diambil pagi, sebelum hari terakhir dihitung)
             if same_peak and same_day and old_status == "TRACKING" and x.status in ("LOSE", "TRACKING", "WIN"):
                 cats["status berubah karena hari terakhir sudah lewat"] += 1

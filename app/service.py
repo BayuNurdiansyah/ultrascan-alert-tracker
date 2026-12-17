@@ -61,7 +61,6 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     daily = [b for b in prices.daily(sig.stock, alert_day, now.date()) if b.time > alert_day]
     market_open_today = bool(daily) and daily[-1].time == now.date() and now.time() < MARKET_CLOSE
 
-    tp_pct = (sig.tp_price / sig.entry_price - 1) * 100
     # Sama dengan web lama: hari alert dihitung H1, total 30 hari termasuk hari alert.
     # Alert malam/akhir pekan: hari bursa berikutnya jadi H1, jendelanya ikut bergeser 1 hari.
     follow_days = prof.track_days - 1
@@ -69,7 +68,7 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     window_bars = follow_days + (1 if after_close else 0)
     # Candle hari ini hanya "belum final" kalau masih di dalam jendela 30 hari
     market_open_today = market_open_today and len(daily) <= window_bars
-    r = track(sig.entry_price, alert_t, tp_pct, intraday, daily, track_days=follow_days,
+    r = track(sig.entry_price, alert_t, None, intraday, daily, track_days=follow_days, tp=sig.tp_price,
               wait_entry=sig.signal_family == "BOW", entry_wait_days=prof.entry_wait_days)
 
     # Hari ini belum tutup: jangan putuskan LOSE/EXPIRED dari candle yang belum final

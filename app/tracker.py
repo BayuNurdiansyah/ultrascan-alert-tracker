@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 
 def tick_size(price: float) -> int:
@@ -65,21 +65,32 @@ def _pct(a: int, base: int) -> float:
     return round((a - base) / base * 100, 2)
 
 
-def track(entry: int, alert_time: datetime, tp_pct: float, intraday: list[Bar], daily: list[Bar],
-          track_days: int = 30, wait_entry: bool = False, entry_wait_days: int = 5) -> TrackResult:
+def _bar_minutes(bars: list[Bar]) -> int:
+    """Lebar candle intraday (1 atau 5 menit), ditebak dari jarak antar candle."""
+    gaps = [int((b.time - a.time).total_seconds() // 60) for a, b in zip(bars, bars[1:])]
+    gaps = [g for g in gaps if g > 0]
+    return min(gaps) if gaps else 1
+
+
+def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list[Bar], daily: list[Bar],
+          track_days: int = 30, wait_entry: bool = False, entry_wait_days: int = 5,
+          tp: int | None = None) -> TrackResult:
     """
     entry       : harga sinyal / harga beli level BOW
     intraday    : candle hari alert (urut waktu), boleh kosong kalau data tidak tersedia
     daily       : candle harian SETELAH tanggal alert (urut), H1 = elemen pertama
     wait_entry  : True untuk BOW, sinyal baru mulai saat harga menyentuh entry
     """
-    tp = tp_price(entry, tp_pct)
+    # TP dikirim sebagai harga kalau sudah tersimpan, supaya tidak ada pembulatan ulang dari persen
+    tp = tp if tp is not None else tp_price(entry, tp_pct)
     res = TrackResult(status="TRACKING", tp_price=tp)
 
     # 1. Tentukan titik entry
     # Alert jam 16:00 ke atas / akhir pekan: hari alert tidak dihitung, hari bursa berikutnya = H1
     after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
-    after_alert = [] if after_close else [b for b in intraday if b.time >= alert_time]
+    # Candle yang memuat jam alert ikut dihitung (harga alert ada di dalam candle itu)
+    width = timedelta(minutes=_bar_minutes(intraday))
+    after_alert = [] if after_close else [b for b in intraday if b.time + width > alert_time]
     start_intraday: list[Bar] = after_alert
     start_daily = daily
     day_offset = 0  # hari ke berapa entry terjadi (0 = hari alert)
