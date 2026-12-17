@@ -36,5 +36,5 @@ Database default: `data/ultrascan.sqlite3`. Untuk PostgreSQL isi `DATABASE_URL` 
 
 - WIN: high menyentuh TP (+1,5%, ditampilkan sesuai fraksi BEI) kapan saja H0-H30, tetap dipantau sampai H30
 - LOSE: hanya setelah 30 hari bursa tanpa menyentuh TP, tidak diputuskan saat bursa masih buka
-- H0: high setelah jam alert sampai bursa tutup
+- Penomoran sama dengan web lama: hari alert = H1 (high setelah jam alert), total 30 hari bursa termasuk hari alert. Di database disimpan 0-based (day_index 0 = H1)
 - BOW: tiap level baru mulai dihitung saat harga menyentuh level itu

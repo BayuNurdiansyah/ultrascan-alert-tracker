@@ -62,7 +62,9 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     market_open_today = bool(daily) and daily[-1].time == now.date() and now.time() < MARKET_CLOSE
 
     tp_pct = (sig.tp_price / sig.entry_price - 1) * 100
-    r = track(sig.entry_price, alert_t, tp_pct, intraday, daily, track_days=prof.track_days,
+    # Sama dengan web lama: hari alert dihitung H1, total 30 hari termasuk hari alert
+    follow_days = prof.track_days - 1
+    r = track(sig.entry_price, alert_t, tp_pct, intraday, daily, track_days=follow_days,
               wait_entry=sig.signal_family == "BOW", entry_wait_days=prof.entry_wait_days)
 
     # Hari ini belum tutup: jangan putuskan LOSE/EXPIRED dari candle yang belum final
@@ -77,7 +79,7 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     for f in ("h0_high", "h1_high", "peak_high", "max_gain_pct", "max_gain_day", "max_drawdown_pct",
               "tp_hit_day", "days_tracked", "last_price", "floating_pct"):
         setattr(sig, f, getattr(r, f))
-    finished = r.status in ("LOSE", "EXPIRED") or (r.days_tracked >= prof.track_days and not market_open_today)
+    finished = r.status in ("LOSE", "EXPIRED") or (r.days_tracked >= follow_days and not market_open_today)
     if finished and sig.closed_at is None:
         sig.closed_at = now.date()
 

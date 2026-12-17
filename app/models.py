@@ -70,7 +70,7 @@ class Signal(Base):
     h1_high: Mapped[int | None] = mapped_column(Integer)
     peak_high: Mapped[int | None] = mapped_column(Integer)
     max_gain_pct: Mapped[float | None] = mapped_column(Float)
-    max_gain_day: Mapped[int | None] = mapped_column(Integer)
+    max_gain_day: Mapped[int | None] = mapped_column(Integer)   # 0-based, tampil +1
     max_drawdown_pct: Mapped[float | None] = mapped_column(Float)
     tp_hit_day: Mapped[int | None] = mapped_column(Integer)
     days_tracked: Mapped[int] = mapped_column(Integer, default=0)
@@ -91,7 +91,7 @@ class SignalDay(Base):
     __table_args__ = (UniqueConstraint("signal_id", "day_index"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id", ondelete="CASCADE"))
-    day_index: Mapped[int] = mapped_column(Integer)    # 0 = hari alert (setelah jam alert)
+    day_index: Mapped[int] = mapped_column(Integer)    # 0 = hari alert. Di tampilan ditulis H1 (day_index + 1)
     trade_date: Mapped[date] = mapped_column(Date)
     high: Mapped[int] = mapped_column(Integer)
     low: Mapped[int] = mapped_column(Integer)

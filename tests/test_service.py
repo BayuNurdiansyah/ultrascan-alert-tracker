@@ -61,7 +61,7 @@ def test_refresh_win_tetap_dipantau_sampai_h30(s):
     refresh_signal(s, sig, src, now=datetime(2026, 11, 5, 17, tzinfo=WIB))
     assert sig.status == "WIN" and sig.tp_hit_day == 2 and sig.closed_at is None
     refresh_signal(s, sig, src, now=datetime(2026, 12, 20, 17, tzinfo=WIB))
-    assert sig.days_tracked == 30 and sig.closed_at is not None and sig.peak_high == 310
+    assert sig.days_tracked == 29 and sig.closed_at is not None and sig.peak_high == 310
 
 
 def test_lose_tidak_diputuskan_saat_bursa_masih_buka(s):
