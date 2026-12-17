@@ -60,6 +60,13 @@ def test_bow_entry_di_hari_kedua_lalu_win():
     assert r.days[0].day_index == 0 and r.days[0].trade_date == date(2026, 12, 17)
 
 
+def test_alert_malam_hari_berikutnya_jadi_h1():
+    malam = datetime(2026, 12, 1, 21, 5, tzinfo=WIB)
+    r = track(155, malam, 1.5, [], daily([(162, 150, 160), (165, 158, 163)], start=date(2026, 12, 2)))
+    assert r.days[0].day_index == 0 and r.days[0].trade_date == date(2026, 12, 2)
+    assert r.max_gain_day == 1   # tampil H+2
+
+
 def test_bow_kadaluarsa():
     r = track(80, ALERT, 1.5, [], daily([(98, 85, 90)] * 5), wait_entry=True, entry_wait_days=5)
     assert r.status == "EXPIRED"

@@ -103,6 +103,12 @@ def track(entry: int, alert_time: datetime, tp_pct: float, intraday: list[Bar], 
             start_intraday = [Bar(b.time, b.high, min(b.low, entry), b.close)]
     else:
         res.entry_time = alert_time
+        # Alert di luar jam bursa (malam/akhir pekan): hari bursa berikutnya menjadi H1
+        after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
+        if not start_intraday and after_close and daily:
+            b = daily[0]
+            start_intraday = [Bar(b.time, b.high, b.low, b.close)]
+            start_daily = daily[1:]
 
     # 2. H0: sisa hari entry
     candidates: list[tuple[int, int, int, int, date]] = []  # (day_idx, high, low, close, date)

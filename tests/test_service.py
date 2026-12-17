@@ -59,7 +59,7 @@ def test_refresh_win_tetap_dipantau_sampai_h30(s):
     bars = days(date(2026, 11, 2), [(300, 295, 298), (306, 297, 304)] + [(310, 300, 305)] * 28)
     src = FakeSource(daily={"DEWI": bars})
     refresh_signal(s, sig, src, now=datetime(2026, 11, 5, 17, tzinfo=WIB))
-    assert sig.status == "WIN" and sig.tp_hit_day == 2 and sig.closed_at is None
+    assert sig.status == "WIN" and sig.tp_hit_day == 1 and sig.closed_at is None  # alert malam: tampil H+2
     refresh_signal(s, sig, src, now=datetime(2026, 12, 20, 17, tzinfo=WIB))
     assert sig.days_tracked == 29 and sig.closed_at is not None and sig.peak_high == 310
 
@@ -73,6 +73,15 @@ def test_lose_tidak_diputuskan_saat_bursa_masih_buka(s):
     assert sig.status == "TRACKING" and sig.closed_at is None
     refresh_signal(s, sig, src, now=datetime.combine(bars[-1].time, datetime.min.time(), WIB).replace(hour=17))
     assert sig.status == "LOSE"
+
+
+def test_lose_langsung_kalau_hari_ini_sudah_di_luar_30_hari(s):
+    [p] = parse_message("Signal Name: #BSJP\nStock: PTSN\nSignal Price: 280", datetime(2026, 11, 5, 9, 20, tzinfo=WIB))
+    [sig] = ingest(s, ch(s, "bot-2"), p)
+    bars = days(date(2026, 11, 5), [(282, 270, 275)] * 30)   # 30 hari setelah alert, hari ke-30 = hari ini
+    src = FakeSource(daily={"PTSN": bars})
+    refresh_signal(s, sig, src, now=datetime.combine(bars[-1].time, datetime.min.time(), WIB).replace(hour=11))
+    assert sig.status == "LOSE" and sig.closed_at is not None
 
 
 def test_import_csv_bersihkan_duplikat_dan_data_rusak(s, tmp_path):
