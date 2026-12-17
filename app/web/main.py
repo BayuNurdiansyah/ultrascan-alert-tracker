@@ -263,17 +263,67 @@ def channel_csv(request: Request, slug: str):
         "Content-Disposition": f'attachment; filename="ultrascan-{slug}-{now:%Y%m%d-%H%M}.csv"'})
 
 
+def _visible_signal(s, sid: int, role: str, now: datetime) -> Signal:
+    sig = s.get(Signal, sid)
+    if not sig:
+        raise HTTPException(404)
+    if role not in ("admin", "member") and \
+            local(sig.alert_time) > now - timedelta(minutes=sig.channel.public_delay_minutes):
+        raise HTTPException(404)
+    return sig
+
+
+@app.get("/sinyal/{sid}/csv")
+def signal_csv(request: Request, sid: int):
+    """Histori H1-H30 satu sinyal (seperti tombol Download CSV H30 di web lama)."""
+    with SessionLocal() as s:
+        sig = _visible_signal(s, sid, role_of(request), datetime.now(WIB))
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Saham", sig.stock, "Jenis", sig.signal_name, "Waktu alert", local(sig.alert_time).strftime("%d/%m/%Y %H:%M"),
+                    "Harga sinyal", sig.entry_price, "Target", sig.tp_price, "Status", status_text(sig)])
+        w.writerow([])
+        w.writerow(["Hari", "Tanggal", "Open", "High", "Low", "Close", "Volume", "High vs harga sinyal (%)",
+                    "Close vs harga sinyal (%)", "Kena target"])
+        for d in sorted(sig.days, key=lambda x: x.day_index):
+            w.writerow([f"H{d.day_index + 1}", d.trade_date.strftime("%d/%m/%Y"), d.open if d.open is not None else "",
+                        d.high, d.low, d.close, d.volume if d.volume is not None else "",
+                        round((d.high / sig.entry_price - 1) * 100, 2), round((d.close / sig.entry_price - 1) * 100, 2),
+                        "ya" if d.high >= sig.tp_price else ""])
+        name = f"{sig.stock}-{sig.signal_name.replace(' ', '')}-{local(sig.alert_time):%Y%m%d-%H%M}.csv"
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/admin/sinyal/{sid}/perbarui")
+def admin_signal_refresh(request: Request, sid: int, csrf: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    from app.prices import YahooSource
+    from app.service import refresh_signal
+    with SessionLocal() as s:
+        sig = s.get(Signal, sid)
+        if not sig:
+            raise HTTPException(404)
+        try:
+            sig.closed_at = None
+            refresh_signal(s, sig, YahooSource())
+            s.commit()
+            flash(request, "Data bursa sinyal ini diperbarui.")
+        except Exception:
+            s.rollback()
+            log.exception("perbarui sinyal gagal")
+            flash(request, "Gagal mengambil data dari Yahoo. Coba lagi beberapa menit lagi.", "err")
+    return RedirectResponse(f"/sinyal/{sid}", status_code=303)
+
+
 @app.get("/sinyal/{sid}", response_class=HTMLResponse)
 def signal_page(request: Request, sid: int):
     role = role_of(request)
     now = datetime.now(WIB)
     with SessionLocal() as s:
-        sig = s.get(Signal, sid)
-        if not sig:
-            raise HTTPException(404)
+        sig = _visible_signal(s, sid, role, now)
         ch = sig.channel
-        if role not in ("admin", "member") and local(sig.alert_time) > now - timedelta(minutes=ch.public_delay_minutes):
-            raise HTTPException(404)
         days = list(sig.days)
         same_stock = sorted(s.scalars(select(Signal).where(Signal.stock == sig.stock, Signal.channel_id == ch.id)),
                             key=lambda r: r.alert_time, reverse=True)[:20]
@@ -293,7 +343,9 @@ def signal_page(request: Request, sid: int):
                  "entry": sig.entry_price, "tp": sig.tp_price}
         _ = sig.channel.name
         from app.ai import ai_data
-        return render(request, "signal.html", sig=sig, ch=ch, days=days, same_stock=same_stock, recap=recap,
+        from app.service import profile_for
+        track_total = profile_for(s, sig.signal_family, sig.signal_name).track_days
+        return render(request, "signal.html", track_total=track_total, sig=sig, ch=ch, days=days, same_stock=same_stock, recap=recap,
                       chart=Markup(json.dumps(chart)), now=now, ai=ai_data(sig) if role in ("admin", "member") else None)
 
 

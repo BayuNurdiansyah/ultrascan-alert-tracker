@@ -2,7 +2,13 @@
 {% block title %}{{ sig.stock }} {{ sig.signal_name }} · Ultrascan{% endblock %}
 {% block main %}
 {% set t = local(sig.alert_time) %}
-<a class="back" href="/channel/{{ ch.slug }}">{{ icon('chevron-left') }} {{ ch.name }}</a>
+<div class="sig-bar">
+  <a class="back" href="/channel/{{ ch.slug }}">{{ icon('chevron-left') }} {{ ch.name }}</a>
+  <span class="grow"></span>
+  {% if days %}<a class="btn ghost sm" href="/sinyal/{{ sig.id }}/csv">{{ icon('download') }} CSV H1-H{{ track_total }}</a>{% endif %}
+  {% if role == 'admin' %}<form method="post" action="/admin/sinyal/{{ sig.id }}/perbarui"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn ghost sm">{{ icon('refresh-cw') }} Perbarui data</button></form>{% endif %}
+</div>
 
 <section class="glass hero-sig">
   <div>
@@ -19,7 +25,7 @@
     <div class="fact"><span>Kena target</span><b>{{ hplus(sig.tp_hit_day) }}</b></div>
     <div class="fact"><span>Turun terdalam</span><b class="down">{{ pct(sig.max_drawdown_pct) }}</b></div>
     <div class="fact"><span>Floating</span><b class="{{ 'up' if (sig.floating_pct or 0) > 0 else 'down' if (sig.floating_pct or 0) < 0 else '' }}">{{ pct(sig.floating_pct) }}</b></div>
-    <div class="fact"><span>Hari dipantau</span><b>{{ ((sig.days_tracked or 0) + 1) if days else 0 }} / 30</b></div>
+    <div class="fact"><span>Hari dipantau</span><b>{{ ((sig.days_tracked or 0) + 1) if days else 0 }} / {{ track_total }}</b></div>
   </div>
 </section>
 
@@ -29,16 +35,42 @@
       <div class="bd">{% if days %}<div style="position:relative;height:280px"><canvas id="c-move"></canvas></div>
         {% else %}<div class="empty">Grafik muncul setelah ada harga sesudah jam alert. Data bursa terlambat sekitar 15 menit.</div>{% endif %}</div></section>
 
+    <section class="glass"><div class="hd"><h2>H1 sampai H{{ track_total }}</h2>
+      <span class="faint" style="font-size:12px">high tiap hari dibanding harga sinyal</span></div>
+      <div class="bd"><div class="hgrid">
+        {% set byday = {} %}{% for d in days %}{% set _ = byday.update({d.day_index: d}) %}{% endfor %}
+        {% for i in range(track_total) %}{% set d = byday.get(i) %}
+          {% if d %}{% set g = (d.high / sig.entry_price - 1) * 100 %}
+          <div class="hcell {{ 'tp' if sig.tp_hit_day == i else 'hit' if d.high >= sig.tp_price else 'up' if g > 0 else 'down' if g < 0 else '' }} {{ 'peak' if sig.max_gain_day == i }}"
+            title="{{ d.trade_date.strftime('%d/%m/%Y') }}: high {{ rp(d.high) }}">
+            <span>H{{ i + 1 }}{% if sig.tp_hit_day == i %} {{ icon('trophy') }}{% endif %}</span><b class="num">{{ pct(g, nd=1) }}</b></div>
+          {% else %}<div class="hcell wait"><span>H{{ i + 1 }}</span><b>-</b></div>{% endif %}
+        {% endfor %}
+      </div>
+      <p class="faint" style="font-size:12px;margin:10px 0 0">Hijau tebal: hari pertama kena target. Bingkai: high tertinggi. Abu-abu: belum berjalan.</p></div></section>
+
     {% if days %}
     <section class="glass"><div class="hd"><h2>Histori harian</h2></div>
-      <div class="bd" style="padding:6px 0 0"><div class="tbl-wrap"><table>
-        <thead><tr><th>Hari</th><th>Tanggal</th><th>High</th><th>Low</th><th>Close</th><th>High dari harga sinyal</th></tr></thead>
-        <tbody>{% for d in days %}<tr>
-          <td class="big num">H{{ d.day_index + 1 }}</td><td>{{ d.trade_date.strftime('%d/%m/%Y') }}</td>
-          <td class="big num {{ 'up' if d.high >= sig.tp_price else '' }}">{{ rp(d.high) }}</td>
-          <td class="big num">{{ rp(d.low) }}</td><td class="big num">{{ rp(d.close) }}</td>
-          <td class="big num {{ 'up' if d.high > sig.entry_price else 'down' if d.high < sig.entry_price else '' }}">{{ pct((d.high / sig.entry_price - 1) * 100) }}</td></tr>{% endfor %}
-        </tbody></table></div></div></section>
+      <div class="bd" style="padding:6px 0 0"><div class="tbl-wrap"><table class="hist">
+        <thead><tr><th>Hari</th><th>Tanggal</th><th class="r opt">Open</th><th class="r">High</th><th class="r">Low</th><th class="r">Close</th>
+          <th class="r opt">Volume</th><th class="r opt">Close vs sinyal</th><th class="r">High vs sinyal</th></tr></thead>
+        <tbody>{% for d in days %}{% set gh = (d.high / sig.entry_price - 1) * 100 %}{% set gc = (d.close / sig.entry_price - 1) * 100 %}<tr>
+          <td class="big num">H{{ d.day_index + 1 }}{% if sig.tp_hit_day == d.day_index %} {{ icon('trophy') }}{% endif %}</td>
+          <td>{{ d.trade_date.strftime('%d/%m/%Y') }}</td>
+          <td class="r num opt">{{ rp(d.open) }}</td>
+          <td class="r big num {{ 'up' if d.high >= sig.tp_price else '' }}">{{ rp(d.high) }}</td>
+          <td class="r num">{{ rp(d.low) }}</td><td class="r num">{{ rp(d.close) }}</td>
+          <td class="r num faint opt">{{ rp(d.volume) }}</td>
+          <td class="r num opt {{ 'up' if gc > 0 else 'down' if gc < 0 else '' }}">{{ pct(gc) }}</td>
+          <td class="r big num {{ 'up' if gh > 0 else 'down' if gh < 0 else '' }}">{{ pct(gh) }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% if days[0].day_index == 0 and t.hour < 16 and t.weekday() < 5 %}
+        <p class="faint" style="font-size:12px;margin:8px 16px 12px">H1 dihitung dari harga setelah jam alert, bukan sepanjang hari.</p>{% endif %}
+      </div></section>
+    {% endif %}
+    {% if role == 'admin' and sig.raw_text %}
+    <section class="glass"><div class="hd"><h2>Pesan asli Telegram</h2><span class="faint" style="font-size:12px">hanya admin</span></div>
+      <div class="bd"><pre class="raw">{{ sig.raw_text }}</pre></div></section>
     {% endif %}
   </div>
 

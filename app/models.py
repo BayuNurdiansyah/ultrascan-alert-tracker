@@ -82,7 +82,8 @@ class Signal(Base):
     ai_analysis: Mapped[str | None] = mapped_column(Text)
     ai_data: Mapped[str | None] = mapped_column(Text)                  # JSON indikator + statistik
     ai_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    bt_features: Mapped[str | None] = mapped_column(Text)              # JSON kondisi harian saat alert (backtest)
+    bt_features: Mapped[str | None] = mapped_column(Text)
+    raw_text: Mapped[str | None] = mapped_column(Text)                 # pesan asli Telegram (hanya admin)              # JSON kondisi harian saat alert (backtest)
 
     channel: Mapped[Channel] = relationship(back_populates="signals")
     days: Mapped[list[SignalDay]] = relationship(back_populates="signal", cascade="all, delete-orphan",
@@ -100,6 +101,8 @@ class SignalDay(Base):
     high: Mapped[int] = mapped_column(Integer)
     low: Mapped[int] = mapped_column(Integer)
     close: Mapped[int] = mapped_column(Integer)
+    open: Mapped[int | None] = mapped_column(Integer)
+    volume: Mapped[int | None] = mapped_column(BigInteger)
     signal: Mapped[Signal] = relationship(back_populates="days")
 
 

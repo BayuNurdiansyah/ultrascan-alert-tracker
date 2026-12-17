@@ -220,3 +220,19 @@ def test_halaman_aplikasi_dan_unggah_apk(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
     r = c.get("/aplikasi/ultrascan.apk")
     assert r.status_code == 200 and r.content == apk and "Unduh APK" in c.get("/aplikasi").text
+
+
+def test_csv_per_sinyal_ikut_aturan_jeda(monkeypatch):
+    from datetime import date
+    from app.models import Signal, SignalDay
+    c = _client(monkeypatch, "umum")
+    with web.SessionLocal() as s:
+        sig = s.get(Signal, 1)          # LAMA, 5 jam lalu
+        sig.days.append(SignalDay(day_index=0, trade_date=date(2026, 12, 17), high=103, low=99, close=101,
+                                  open=100, volume=12345))
+        s.commit()
+    r = c.get("/sinyal/1/csv")
+    assert r.status_code == 200 and "H1,17/12/2026,100,103,99,101,12345,3.0,1.0,ya" in r.text
+    assert c.get("/sinyal/2/csv").status_code == 404           # BARU masih dalam jeda 2 jam
+    html = c.get("/sinyal/1").text
+    assert "H1 sampai H30" in html and "Perbarui data" not in html and "12.345" in html

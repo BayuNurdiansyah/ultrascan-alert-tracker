@@ -32,6 +32,8 @@ class Bar:
     high: int
     low: int
     close: int
+    open: int | None = None
+    volume: int | None = None
 
 
 @dataclass
@@ -41,6 +43,8 @@ class DayResult:
     high: int
     low: int
     close: int
+    open: int | None = None
+    volume: int | None = None
 
 
 @dataclass
@@ -103,7 +107,7 @@ def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list
                                           [b for b in intraday if b.time + width > alert_time])
     if after_alert and not post_alert and minutes < 5 and after_alert[0].time < alert_time:
         b = after_alert[0]
-        after_alert[0] = Bar(b.time, b.close, b.close, b.close)
+        after_alert[0] = Bar(b.time, b.close, b.close, b.close, b.close, None)
     start_intraday: list[Bar] = after_alert
     start_daily = daily
     day_offset = 0  # hari ke berapa entry terjadi (0 = hari alert)
@@ -126,16 +130,17 @@ def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list
             start_daily = daily[d_hit + 1:]
             # hari entry diperlakukan sebagai H0 dengan data harian
             b = daily[d_hit]
-            start_intraday = [Bar(b.time, b.high, min(b.low, entry), b.close)]
+            start_intraday = [Bar(b.time, b.high, min(b.low, entry), b.close, b.open, b.volume)]
     else:
         res.entry_time = alert_time
         if after_close and daily:
             b = daily[0]
-            start_intraday = [Bar(b.time, b.high, b.low, b.close)]
+            start_intraday = [Bar(b.time, b.high, b.low, b.close, b.open, b.volume)]
             start_daily = daily[1:]
 
     # 2. H0: sisa hari entry
     candidates: list[tuple[int, int, int, int, date]] = []  # (day_idx, high, low, close, date)
+    extra: dict[int, tuple[int | None, int | None]] = {}     # day_idx -> (open, volume), hanya untuk tampilan
     if start_intraday:
         h0 = max(b.high for b in start_intraday)
         l0 = min(b.low for b in start_intraday)
@@ -143,11 +148,14 @@ def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list
         d0 = start_intraday[0].time.date() if isinstance(start_intraday[0].time, datetime) else start_intraday[0].time
         res.h0_high = h0
         candidates.append((0, h0, l0, c0, d0))
+        vols = [b.volume for b in start_intraday]
+        extra[0] = (start_intraday[0].open, sum(vols) if vols and None not in vols else None)
 
     # 3. H1..H30
     for i, b in enumerate(start_daily[:track_days], start=1):
         candidates.append((i, b.high, b.low, b.close, b.time))
-    res.days = [DayResult(i, d, h, l, c) for i, h, l, c, d in candidates]
+        extra[i] = (b.open, b.volume)
+    res.days = [DayResult(i, d, h, l, c, *extra.get(i, (None, None))) for i, h, l, c, d in candidates]
     res.days_tracked = len(start_daily[:track_days])
     if not candidates:
         return res

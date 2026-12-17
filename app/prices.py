@@ -34,8 +34,11 @@ class YahooSource:
                 continue
             t = ts.to_pydatetime()
             t = t.astimezone(WIB) if t.tzinfo else t.replace(tzinfo=WIB)
+            vol = row.get("Volume")
             out.append(Bar(t.date() if as_date else t, int(round(row["High"])), int(round(row["Low"])),
-                           int(round(row["Close"]))))
+                           int(round(row["Close"])),
+                           None if row.isna()["Open"] else int(round(row["Open"])),
+                           None if vol is None or vol != vol else int(vol)))
         return out
 
     def daily(self, stock: str, start: date, end: date) -> list[Bar]:

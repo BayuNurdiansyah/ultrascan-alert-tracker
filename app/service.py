@@ -67,6 +67,7 @@ def ingest(s: Session, channel: Channel, parsed: ParsedSignal, *, source: str = 
             signal_family=parsed.signal_family, stock=parsed.stock, level=e.level, entry_price=e.price,
             tp_price=parsed.tp or tp_price(e.price, prof.tp_pct), sl_price=parsed.sl,
             alert_time=parsed.alert_time, url=parsed.url, source=source, tg_message_id=tg_message_id,
+            raw_text=(parsed.raw or None) if source == "telegram" else None,
             status="WAITING_ENTRY" if parsed.signal_family == "BOW" else "TRACKING",
         )
         s.add(sig)
@@ -91,7 +92,7 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     day0 = next((d for d in sig.days if d.day_index == 0 and d.trade_date == alert_day), None)
     frozen = freeze and day0 is not None and (now.date() - alert_day).days >= FREEZE_AFTER_DAYS
     if frozen:
-        intraday = [Bar(alert_t, day0.high, day0.low, day0.close)]
+        intraday = [Bar(alert_t, day0.high, day0.low, day0.close, day0.open, day0.volume)]
     else:
         intraday = prices.intraday(sig.stock, alert_day)
     daily = [b for b in prices.daily(sig.stock, alert_day, now.date()) if b.time > alert_day]
@@ -129,6 +130,6 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     s.flush()
     for d in r.days:
         sig.days.append(SignalDay(day_index=d.day_index, trade_date=d.trade_date, high=d.high, low=d.low,
-                                  close=d.close))
+                                  close=d.close, open=d.open, volume=d.volume))
     s.flush()
     return sig
