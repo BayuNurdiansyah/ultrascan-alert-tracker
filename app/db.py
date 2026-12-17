@@ -13,7 +13,17 @@ def make_engine(url: str | None = None):
     url = url or settings.database_url
     if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
         os.makedirs(os.path.dirname(url.removeprefix("sqlite:///")) or ".", exist_ok=True)
-    return create_engine(url, future=True)
+    if url.startswith("sqlite"):
+        # Userbot dan scheduler menulis bersamaan: tunggu giliran, jangan langsung error "database is locked"
+        eng = create_engine(url, future=True, connect_args={"timeout": 30})
+        from sqlalchemy import event
+
+        @event.listens_for(eng, "connect")
+        def _wal(dbapi_conn, _):
+            if ":memory:" not in url:
+                dbapi_conn.execute("PRAGMA journal_mode=WAL")
+        return eng
+    return create_engine(url, future=True, pool_pre_ping=True)
 
 
 engine = make_engine()
