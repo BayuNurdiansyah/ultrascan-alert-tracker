@@ -84,6 +84,21 @@ def test_lose_langsung_kalau_hari_ini_sudah_di_luar_30_hari(s):
     assert sig.status == "LOSE" and sig.closed_at is not None
 
 
+def test_alert_1601_ada_intraday_sebelum_alert_tidak_lose_dini(s):
+    from app.tracker import Bar as B
+    alert = datetime(2026, 11, 5, 16, 1, tzinfo=WIB)
+    [p] = parse_message("Signal Name: #SCALP 5\nStock: SMIL\nSignal Price: 424", alert)
+    [sig] = ingest(s, ch(s, "bot-1"), p)
+    bars = days(date(2026, 11, 5), [(426, 420, 422)] * 30)   # 30 hari setelah alert, terakhir = hari ini
+    pagi = [B(datetime(2026, 11, 5, 10, 0, tzinfo=WIB), 426, 420, 422)]
+    src = FakeSource(daily={"SMIL": bars}, intraday={("SMIL", date(2026, 11, 5)): pagi})
+    now = datetime.combine(bars[-1].time, datetime.min.time(), WIB)
+    refresh_signal(s, sig, src, now=now.replace(hour=14))
+    assert sig.status == "TRACKING" and sig.closed_at is None
+    refresh_signal(s, sig, src, now=now.replace(hour=17))
+    assert sig.status == "LOSE"
+
+
 def test_import_csv_bersihkan_duplikat_dan_data_rusak(s, tmp_path):
     path = tmp_path / "lama.csv"
     head = ["No", "Tanggal Sinyal", "Jam (WIB)", "Channel", "Kode Saham", "Nama Sinyal", "Harga Entry (Rp)",
