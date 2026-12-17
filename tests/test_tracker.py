@@ -78,11 +78,18 @@ def test_tp_tersimpan_tidak_dibulatkan_ulang():
     assert r.status == "WIN" and r.tp_price == 426
 
 
-def test_candle_yang_memuat_jam_alert_hanya_dihitung_closenya():
+def test_candle_5_menit_yang_memuat_jam_alert_ikut_dihitung():
+    # Data lama hanya punya candle 5 menit: close-only akan membuang kenaikan asli setelah alert
     alert = datetime(2026, 12, 15, 9, 26, tzinfo=WIB)
     bars = intraday([(9, 20, 430, 425, 426), (9, 25, 424, 421, 422), (9, 30, 423, 420, 421)])
     r = track(424, alert, 1.5, bars, [])
-    assert r.h0_high == 423          # 424 di candle 09:25 bisa terjadi sebelum 09:26, yang pasti hanya close 422
+    assert r.h0_high == 424          # candle 09:25 memuat 09:26, candle 09:20 tetap diabaikan
+
+
+def test_candle_1_menit_saham_sepi_tetap_dianggap_1_menit():
+    alert = datetime(2026, 12, 15, 9, 0, 25, tzinfo=WIB)
+    bars = intraday([(9, 0, 100, 94, 96), (9, 7, 96, 95, 95)])    # jarak 7 menit, bukan kelipatan 5
+    assert track(95, alert, 1.5, bars, []).h0_high == 96
 
 
 def test_contoh_client_detik_setelah_alert():

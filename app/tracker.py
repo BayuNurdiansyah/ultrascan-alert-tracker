@@ -66,10 +66,13 @@ def _pct(a: int, base: int) -> float:
 
 
 def _bar_minutes(bars: list[Bar]) -> int:
-    """Lebar candle intraday (1 atau 5 menit), ditebak dari jarak antar candle."""
+    """Lebar candle intraday: 5 kalau semua candle di kelipatan 5 menit dan jaraknya minimal 5 menit,
+    selain itu 1. Saham sepi bisa punya jarak lebih dari 1 menit walau datanya 1 menit."""
     gaps = [int((b.time - a.time).total_seconds() // 60) for a, b in zip(bars, bars[1:])]
     gaps = [g for g in gaps if g > 0]
-    return min(gaps) if gaps else 1
+    if gaps and min(gaps) >= 5 and all(b.time.minute % 5 == 0 for b in bars):
+        return 5
+    return 1
 
 
 def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list[Bar], daily: list[Bar],
@@ -88,14 +91,17 @@ def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list
     # 1. Tentukan titik entry
     # Alert jam 16:00 ke atas / akhir pekan: hari alert tidak dihitung, hari bursa berikutnya = H1
     after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
-    # Hanya harga SETELAH alert yang dihitung. Candle terkecil dari Yahoo 1 menit, jadi untuk candle yang
-    # memuat jam alert, high/low-nya bisa terjadi sebelum alert. Yang pasti terjadi setelah alert hanya
-    # harga penutupan candle itu, jadi candle tersebut dihitung sebagai close saja.
+    # Hanya harga SETELAH alert yang dihitung.
+    # - Candle 1 menit (alert live, Yahoo menyimpannya ~7 hari): untuk menit yang memuat jam alert, high/low
+    #   bisa terjadi sebelum alert, jadi yang dipakai hanya close menit itu (pasti setelah alert).
+    # - Candle 5 menit (data lama): close-only akan membuang kenaikan asli sampai 5 menit setelah alert,
+    #   jadi candle itu dihitung penuh seperti web lama.
     # post_alert=True: intraday sudah berisi harga setelah alert (ringkasan hari alert yang dibekukan).
-    width = timedelta(minutes=_bar_minutes(intraday))
+    minutes = _bar_minutes(intraday)
+    width = timedelta(minutes=minutes)
     after_alert = [] if after_close else (list(intraday) if post_alert else
                                           [b for b in intraday if b.time + width > alert_time])
-    if after_alert and not post_alert and after_alert[0].time < alert_time:
+    if after_alert and not post_alert and minutes < 5 and after_alert[0].time < alert_time:
         b = after_alert[0]
         after_alert[0] = Bar(b.time, b.close, b.close, b.close)
     start_intraday: list[Bar] = after_alert

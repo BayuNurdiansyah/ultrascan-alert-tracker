@@ -57,13 +57,13 @@ if __name__ == "__main__":
     init_db()
     if sys.argv[1:] == ["refresh"]:
         print(f"Diperbarui: {refresh_all()} sinyal")
-    elif sys.argv[1:] == ["recompute"]:
-        # Hitung ulang SEMUA sinyal dari awal (dipakai setelah aturan tracking berubah)
+    elif sys.argv[1:2] == ["recompute"]:
+        # Hitung ulang SEMUA sinyal dari awal (dipakai setelah aturan tracking berubah).
+        # Hari alert yang sudah dibekukan tetap dipakai; tambahkan --penuh untuk mengambil ulang dari Yahoo.
         from sqlalchemy import update
         with SessionLocal() as s:
             s.execute(update(Signal).values(closed_at=None))
             s.commit()
-        # Hari alert diambil ulang dari Yahoo (candle 1 menit hanya ada untuk ~7 hari terakhir)
-        print(f"Dihitung ulang: {refresh_all(freeze=False)} sinyal")
+        print(f"Dihitung ulang: {refresh_all(freeze='--penuh' not in sys.argv)} sinyal")
     else:
-        print("Perintah: python -m app.jobs refresh | recompute")
+        print("Perintah: python -m app.jobs refresh | recompute [--penuh]")
