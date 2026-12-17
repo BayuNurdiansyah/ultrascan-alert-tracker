@@ -120,3 +120,21 @@ def test_import_csv_bersihkan_duplikat_dan_data_rusak(s, tmp_path):
     assert s.scalar(select(func.count(Signal.id))) == 3
     swing = s.scalar(select(Signal).where(Signal.stock == "SGER"))
     assert swing.signal_family == "SWING" and swing.source == "migrasi"
+
+
+def test_hari_alert_dibekukan_setelah_5_hari(s):
+    from app.prices import FakeSource
+    t = datetime(2026, 12, 15, 9, 46, 30, tzinfo=WIB)
+    msg = "[15/12/2026 09:46:30] Formula-based alert\nName: SCALP 1 - SCANTRA\nNew: /PICO:133\nhttps://datasaham.id/fba/546018"
+    [sig] = ingest(s, ch(s, "bot-1"), parse_message(msg, t)[0])
+    one_min = [Bar(datetime(2026, 12, 15, 9, 46, tzinfo=WIB), 140, 130, 133),
+               Bar(datetime(2026, 12, 15, 9, 50, tzinfo=WIB), 134, 132, 134)]
+    src = FakeSource(intraday={("PICO", date(2026, 12, 15)): one_min})
+    refresh_signal(s, sig, src, now=datetime(2026, 12, 15, 17, 0, tzinfo=WIB))
+    assert sig.h0_high == 134 and sig.status == "TRACKING"     # 140 bisa sebelum 09:46:30
+    # 7 hari kemudian Yahoo hanya punya candle 5 menit yang menelan 09:45-09:50 (high 140): hasil tidak boleh berubah
+    five_min = [Bar(datetime(2026, 12, 15, 9, 45, tzinfo=WIB), 140, 130, 135)]
+    src2 = FakeSource(intraday={("PICO", date(2026, 12, 15)): five_min})
+    refresh_signal(s, sig, src2, now=datetime(2026, 12, 22, 17, 0, tzinfo=WIB))
+    assert sig.h0_high == 134 and sig.status == "TRACKING"
+    assert sig.entry_time.replace(tzinfo=None) == t.replace(tzinfo=None)

@@ -33,7 +33,7 @@ class CachedSource:
         return self._i[(stock, day)]
 
 
-def refresh_all(source: PriceSource | None = None) -> int:
+def refresh_all(source: PriceSource | None = None, freeze: bool = True) -> int:
     source = CachedSource(source or YahooSource())
     n = 0
     with SessionLocal() as s:
@@ -41,7 +41,7 @@ def refresh_all(source: PriceSource | None = None) -> int:
         # kelompokkan per emiten, ambil data dari alert paling awal sekali saja
         for sig in sigs:
             try:
-                refresh_signal(s, sig, source)
+                refresh_signal(s, sig, source, freeze=freeze)
                 n += 1
             except Exception as e:  # satu emiten gagal tidak menghentikan yang lain
                 log.warning("Gagal refresh %s %s: %s", sig.stock, sig.signal_name, e)
@@ -63,6 +63,7 @@ if __name__ == "__main__":
         with SessionLocal() as s:
             s.execute(update(Signal).values(closed_at=None))
             s.commit()
-        print(f"Dihitung ulang: {refresh_all()} sinyal")
+        # Hari alert diambil ulang dari Yahoo (candle 1 menit hanya ada untuk ~7 hari terakhir)
+        print(f"Dihitung ulang: {refresh_all(freeze=False)} sinyal")
     else:
         print("Perintah: python -m app.jobs refresh | recompute")

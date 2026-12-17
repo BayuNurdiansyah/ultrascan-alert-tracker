@@ -74,7 +74,7 @@ def _bar_minutes(bars: list[Bar]) -> int:
 
 def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list[Bar], daily: list[Bar],
           track_days: int = 30, wait_entry: bool = False, entry_wait_days: int = 5,
-          tp: int | None = None) -> TrackResult:
+          tp: int | None = None, post_alert: bool = False) -> TrackResult:
     """
     entry       : harga sinyal / harga beli level BOW
     intraday    : candle hari alert (urut waktu), boleh kosong kalau data tidak tersedia
@@ -88,9 +88,16 @@ def track(entry: int, alert_time: datetime, tp_pct: float | None, intraday: list
     # 1. Tentukan titik entry
     # Alert jam 16:00 ke atas / akhir pekan: hari alert tidak dihitung, hari bursa berikutnya = H1
     after_close = alert_time.hour * 60 + alert_time.minute >= 16 * 60 or alert_time.weekday() >= 5
-    # Candle yang memuat jam alert ikut dihitung (harga alert ada di dalam candle itu)
+    # Hanya harga SETELAH alert yang dihitung. Candle terkecil dari Yahoo 1 menit, jadi untuk candle yang
+    # memuat jam alert, high/low-nya bisa terjadi sebelum alert. Yang pasti terjadi setelah alert hanya
+    # harga penutupan candle itu, jadi candle tersebut dihitung sebagai close saja.
+    # post_alert=True: intraday sudah berisi harga setelah alert (ringkasan hari alert yang dibekukan).
     width = timedelta(minutes=_bar_minutes(intraday))
-    after_alert = [] if after_close else [b for b in intraday if b.time + width > alert_time]
+    after_alert = [] if after_close else (list(intraday) if post_alert else
+                                          [b for b in intraday if b.time + width > alert_time])
+    if after_alert and not post_alert and after_alert[0].time < alert_time:
+        b = after_alert[0]
+        after_alert[0] = Bar(b.time, b.close, b.close, b.close)
     start_intraday: list[Bar] = after_alert
     start_daily = daily
     day_offset = 0  # hari ke berapa entry terjadi (0 = hari alert)

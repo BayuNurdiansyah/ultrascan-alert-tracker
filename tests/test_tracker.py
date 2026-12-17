@@ -78,8 +78,22 @@ def test_tp_tersimpan_tidak_dibulatkan_ulang():
     assert r.status == "WIN" and r.tp_price == 426
 
 
-def test_candle_5_menit_yang_memuat_jam_alert_ikut_dihitung():
+def test_candle_yang_memuat_jam_alert_hanya_dihitung_closenya():
     alert = datetime(2026, 12, 15, 9, 26, tzinfo=WIB)
     bars = intraday([(9, 20, 430, 425, 426), (9, 25, 424, 421, 422), (9, 30, 423, 420, 421)])
     r = track(424, alert, 1.5, bars, [])
-    assert r.h0_high == 424          # candle 09:25 memuat 09:26, candle 09:20 tetap diabaikan
+    assert r.h0_high == 423          # 424 di candle 09:25 bisa terjadi sebelum 09:26, yang pasti hanya close 422
+
+
+def test_contoh_client_detik_setelah_alert():
+    # Alert 09:00:25 di 95. High 100 di 09:00:11 terjadi sebelum alert, tidak dihitung.
+    alert = datetime(2026, 12, 15, 9, 0, 25, tzinfo=WIB)
+    bars = intraday([(9, 0, 100, 94, 96), (9, 1, 96, 95, 95)])   # TP 95 = 97
+    r = track(95, alert, 1.5, bars, [])
+    assert r.h0_high == 96 and r.status == "TRACKING"     # 100 sebelum alert tidak membuat WIN
+    # Candle yang mulai tepat di jam alert dihitung penuh
+    r2 = track(95, datetime(2026, 12, 15, 9, 1, tzinfo=WIB), 1.5, bars, [])
+    assert r2.h0_high == 96
+    # Kalau sesudah alert benar-benar naik ke TP, langsung WIN
+    r3 = track(95, alert, 1.5, intraday([(9, 0, 100, 94, 97)]), [])
+    assert r3.status == "WIN" and r3.tp_hit_day == 0

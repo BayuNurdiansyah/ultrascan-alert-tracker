@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 from app.models import Channel, Signal, SignalDay, SignalProfile
 from app.parser import ParsedSignal
 from app.prices import PriceSource
-from app.tracker import tp_price, track
+from app.tracker import Bar, tp_price, track
 
 WIB = ZoneInfo("Asia/Jakarta")
 MARKET_CLOSE = time(16, 15)
+FREEZE_AFTER_DAYS = 5
 
 
 def profile_for(s: Session, family: str, name: str) -> SignalProfile:
@@ -47,7 +48,8 @@ def ingest(s: Session, channel: Channel, parsed: ParsedSignal, *, source: str = 
     return created
 
 
-def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime | None = None) -> Signal:
+def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime | None = None,
+                   freeze: bool = True) -> Signal:
     """Hitung ulang satu sinyal dari data harga terbaru."""
     # WIN tetap dipantau sampai H30 supaya peak high dan max gain lengkap
     if sig.closed_at is not None:
@@ -57,7 +59,14 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     alert_t = sig.alert_time if sig.alert_time.tzinfo else sig.alert_time.replace(tzinfo=WIB)
     alert_day = alert_t.astimezone(WIB).date()
 
-    intraday = prices.intraday(sig.stock, alert_day)
+    # Hari alert dibekukan setelah 5 hari: Yahoo hanya menyimpan candle 1 menit sekitar 7 hari, sesudahnya
+    # 5 menit. Hitung ulang dengan candle 5 menit bisa menggeser hasil, jadi pakai ringkasan yang sudah tersimpan.
+    day0 = next((d for d in sig.days if d.day_index == 0 and d.trade_date == alert_day), None)
+    frozen = freeze and day0 is not None and (now.date() - alert_day).days >= FREEZE_AFTER_DAYS
+    if frozen:
+        intraday = [Bar(alert_t, day0.high, day0.low, day0.close)]
+    else:
+        intraday = prices.intraday(sig.stock, alert_day)
     daily = [b for b in prices.daily(sig.stock, alert_day, now.date()) if b.time > alert_day]
     market_open_today = bool(daily) and daily[-1].time == now.date() and now.time() < MARKET_CLOSE
 
@@ -69,14 +78,16 @@ def refresh_signal(s: Session, sig: Signal, prices: PriceSource, now: datetime |
     # Candle hari ini hanya "belum final" kalau masih di dalam jendela 30 hari
     market_open_today = market_open_today and len(daily) <= window_bars
     r = track(sig.entry_price, alert_t, None, intraday, daily, track_days=follow_days, tp=sig.tp_price,
-              wait_entry=sig.signal_family == "BOW", entry_wait_days=prof.entry_wait_days)
+              wait_entry=sig.signal_family == "BOW", entry_wait_days=prof.entry_wait_days, post_alert=frozen)
 
     # Hari ini belum tutup: jangan putuskan LOSE/EXPIRED dari candle yang belum final
     if market_open_today and r.status in ("LOSE", "EXPIRED"):
         r.status = "TRACKING" if r.status == "LOSE" else "WAITING_ENTRY"
 
     sig.status = r.status
-    if isinstance(r.entry_time, datetime):
+    if frozen and sig.entry_time is not None:
+        pass                                   # jam entry asli tetap dipakai
+    elif isinstance(r.entry_time, datetime):
         sig.entry_time = r.entry_time
     elif isinstance(r.entry_time, date):
         sig.entry_time = datetime.combine(r.entry_time, time(9, 0), WIB)
