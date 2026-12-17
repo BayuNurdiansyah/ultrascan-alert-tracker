@@ -1,0 +1,15 @@
+[Unit]
+Description=Ultrascan scheduler (refresh tracking + analisa AI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ultrascan
+WorkingDirectory=/www/wwwroot/ultrascan
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/www/wwwroot/ultrascan/.venv/bin/python -m app.scheduler
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

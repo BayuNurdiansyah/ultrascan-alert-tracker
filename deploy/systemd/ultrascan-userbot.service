@@ -1,0 +1,15 @@
+[Unit]
+Description=Ultrascan userbot Telegram (baca, teruskan, simpan alert)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ultrascan
+WorkingDirectory=/www/wwwroot/ultrascan
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/www/wwwroot/ultrascan/.venv/bin/python -m app.userbot run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
