@@ -31,11 +31,10 @@ DEFAULT_PROFILES = [
 ]
 
 DEFAULT_CHANNELS = [
-    dict(slug="bot-1", name="Ultrascan Alert", mode="track", session_name="hp1", source_chat="DataSaham0Bot",
-         forward_header="Ultrascan Alert"),
+    dict(slug="bot-1", name="Ultrascan Alert", mode="track", session_name="hp1", source_chat="DataSaham0Bot"),
     dict(slug="bot-2", name="Manual BSJP & BOW", mode="track", session_name="hp1"),
     dict(slug="scantra", name="SCANTRA - FULL ACCESS", mode="forward", session_name="hp2",
-         source_chat="DataSaham0Bot", forward_header="Scantra - FULL ACCESS", is_public=False),
+         source_chat="DataSaham0Bot", is_public=False),
 ]
 
 
