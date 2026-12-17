@@ -43,11 +43,38 @@
   </div>
 
   <div class="stack">
-    <section class="glass"><div class="hd">{{ icon('sparkles') }}<h2>Analisa AI</h2></div>
+    <section class="glass" id="ai"><div class="hd">{{ icon('sparkles') }}<h2>Analisa AI</h2>
+      {% if ai %}<span class="faint" style="font-size:12px">TF {{ ai.indikator.timeframe }} saat alert</span>{% endif %}</div>
       <div class="bd">
         {% if role in ('admin', 'member') %}
-          {% if sig.ai_analysis %}<div class="ai">{{ sig.ai_analysis }}</div>
-          {% else %}<div class="lock">Analisa AI untuk sinyal ini sedang disiapkan.</div>{% endif %}
+          {% if ai %}{% set k = ai.indikator %}
+          <div class="ind">
+            <div class="ind-i"><span>MA20 / MA60</span>
+              <b>{{ rp(k.ma_fast) }} <i>/</i> {{ rp(k.ma_slow) }}</b>
+              {% if k.ma_fast and k.ma_slow %}<em class="{{ 'up' if k.ma_fast > k.ma_slow else 'down' }}">{{ 'Tren naik' if k.ma_fast > k.ma_slow else 'Tren turun' }}</em>{% endif %}</div>
+            <div class="ind-i"><span>MFI 14</span>
+              <b>{{ '%.0f' % k.mfi if k.mfi is not none else '-' }}</b>
+              {% if k.mfi is not none %}<div class="meter"><i style="left:{{ k.mfi }}%"></i></div>{% endif %}</div>
+            <div class="ind-i"><span>MACD</span>
+              {% if k.macd %}<b class="{{ 'up' if k.macd.hist > 0 else 'down' }}">{{ 'Di atas signal' if k.macd.hist > 0 else 'Di bawah signal' }}</b>
+              <em>{{ {'golden': 'Golden cross', 'dead': 'Dead cross'}.get(k.macd.cross) or ('Momentum menguat' if k.macd.hist_naik else 'Momentum melemah') }}</em>
+              {% else %}<b>-</b>{% endif %}</div>
+            <div class="ind-i"><span>Volume</span>
+              <b>{{ ('%.1fx' % k.vol_ratio).replace('.', ',') if k.vol_ratio is not none else '-' }}</b><em>dari rata-rata 20 candle</em></div>
+            <div class="ind-i wide"><span>Stop loss juknis</span>
+              {% if k.sl_saran %}<b class="down">{{ rp(k.sl_saran) }}</b><em>{{ k.sl_dasar }}, {{ pct((k.sl_saran / sig.entry_price - 1) * 100) }} dari harga sinyal</em>
+              {% else %}<b>-</b><em>MA20 dan MA60 di atas harga sinyal</em>{% endif %}</div>
+          </div>
+          {% endif %}
+          {% if sig.ai_analysis %}<div class="ai">{% for ln in sig.ai_analysis.split('\n') if ln.strip() %}{% set head, sep, rest = ln.partition(':') %}
+            <p>{% if sep and head|length <= 12 %}<b>{{ head }}</b>{{ rest }}{% else %}{{ ln }}{% endif %}</p>{% endfor %}</div>
+          {% else %}<div class="lock">Analisa disiapkan sekitar 20 menit setelah alert, menunggu data candle tersedia.</div>{% endif %}
+          {% if role == 'admin' %}
+          <form method="post" action="/admin/sinyal/{{ sig.id }}/ai" style="margin-top:12px">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn sm ghost">{{ icon('refresh-cw') }} {{ 'Analisa ulang' if sig.ai_analysis else 'Analisa sekarang' }}</button>
+            {% if ai and ai.sumber == 'aturan' %}<span class="faint" style="font-size:12px;margin-left:6px">dibuat berbasis aturan</span>{% endif %}
+          </form>{% endif %}
         {% else %}
           <div class="lock">Analisa AI (entry, target, stop loss, dan pola sinyal serupa) khusus member.
             <a class="btn sm" href="/login?next={{ path }}">{{ icon('log-in') }} Masuk member</a></div>

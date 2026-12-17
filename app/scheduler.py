@@ -2,6 +2,8 @@
 
 - Tiap 15 menit, Senin-Jumat 09:00-16:15 WIB : refresh sinyal aktif
 - 16:30 dan 19:00 WIB                          : refresh akhir hari (candle final dari Yahoo)
+- Menit 05/20/35/50 tiap jam, setiap hari       : analisa AI sinyal baru (minimal 20 menit setelah alert,
+  menunggu candle Yahoo tersedia; alert malam seperti BSJP juga ikut)
 Hari libur bursa otomatis aman: Yahoo tidak mengirim candle baru, hasil tidak berubah.
 """
 from __future__ import annotations
@@ -12,6 +14,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app.db import init_db
+from app.ai import analyze_pending
 from app.jobs import refresh_all
 
 log = logging.getLogger("scheduler")
@@ -22,6 +25,7 @@ JOBS = [
     ("penutupan", CronTrigger(day_of_week="mon-fri", hour=16, minute="0,15,30", timezone=TZ)),
     ("akhir-hari", CronTrigger(day_of_week="mon-fri", hour=19, minute=0, timezone=TZ)),
 ]
+AI_JOB = ("analisa-ai", CronTrigger(minute="5,20,35,50", timezone=TZ))
 
 
 def _run(name: str) -> None:
@@ -32,10 +36,20 @@ def _run(name: str) -> None:
         log.exception("[%s] refresh gagal", name)
 
 
+def _run_ai() -> None:
+    try:
+        n = analyze_pending()
+        if n:
+            log.info("[analisa-ai] %s sinyal dianalisa", n)
+    except Exception:
+        log.exception("[analisa-ai] gagal")
+
+
 def build() -> BlockingScheduler:
     sched = BlockingScheduler(timezone=TZ)
     for name, trig in JOBS:
         sched.add_job(_run, trig, args=[name], id=name, max_instances=1, coalesce=True, misfire_grace_time=300)
+    sched.add_job(_run_ai, AI_JOB[1], id=AI_JOB[0], max_instances=1, coalesce=True, misfire_grace_time=300)
     return sched
 
 

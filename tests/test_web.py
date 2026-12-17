@@ -96,3 +96,29 @@ def test_redirect_next_luar_ditolak(monkeypatch):
     r = c.post("/login", data={"username": "admin", "password": "x1", "csrf": tok, "next": "//evil.com"},
                follow_redirects=False)
     assert r.headers["location"] == "/"
+
+
+def _with_ai(monkeypatch, role):
+    import json
+    c = _client(monkeypatch, role)
+    with web.SessionLocal() as s:
+        from app.models import Signal
+        sig = s.get(Signal, 1)
+        sig.ai_analysis = "Kondisi: tren naik RAHASIA"
+        sig.ai_data = json.dumps({"sumber": "ai", "indikator": {
+            "timeframe": "15m", "candles": 70, "last_close": 99, "ma_fast": 97.5, "ma_slow": 90.2, "mfi": 64.0,
+            "macd": {"line": 1, "signal": 0.5, "hist": 0.5, "hist_naik": True, "cross": "golden"},
+            "vol_ratio": 2.4, "sl_saran": 97, "sl_dasar": "MA20"}, "statistik": {}})
+        sig.url = "https://datasaham.id/fba/546018"
+        s.commit()
+    return c
+
+
+def test_analisa_ai_tampil_untuk_member_terkunci_untuk_umum(monkeypatch):
+    html = _with_ai(monkeypatch, "member").get("/sinyal/1").text
+    assert "RAHASIA" in html and "Golden cross" in html and "2,4x" in html and "MA20" in html
+    assert "datasaham" not in html and "Analisa ulang" not in html
+    html = _with_ai(monkeypatch, "umum").get("/sinyal/1").text
+    assert "RAHASIA" not in html and "Golden cross" not in html and "khusus member" in html
+    html = _with_ai(monkeypatch, "admin").get("/sinyal/1").text
+    assert "Analisa ulang" in html and "datasaham" in html

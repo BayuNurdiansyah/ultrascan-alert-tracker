@@ -52,6 +52,19 @@ python -m app.userbot run
 
 Sesi login tersimpan di `data/sessions/*.session`. File ini setara akses penuh ke akun Telegram: jangan dibagikan dan jangan di-commit.
 
+## Analisa AI
+
+Tiap sinyal baru dianalisa otomatis oleh scheduler, sekitar 20 menit setelah alert (menunggu candle Yahoo).
+Indikator (MA20/MA60, MFI 14, MACD 12/26/9, volume, saran SL MA20 lalu MA60) dihitung di kode sesuai
+timeframe juknis: SCALP 15m, ARB HUNTER 2h, BSJP 30m, Swing/BOW/Investasi 1d. AI hanya menulis penjelasannya.
+Tanpa API key, analisa tetap dibuat berbasis aturan.
+
+```fish
+python -m app.ai tes          # cek koneksi ke OpenAI/Gemini
+python -m app.ai jalan        # analisa sinyal yang belum dianalisa
+python -m app.ai sinyal 123   # analisa ulang satu sinyal (juga ada tombolnya di halaman sinyal untuk admin)
+```
+
 ## Jalankan semua (2 terminal)
 
 ```fish

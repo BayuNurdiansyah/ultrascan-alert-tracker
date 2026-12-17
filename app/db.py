@@ -49,7 +49,10 @@ DEFAULT_CHANNELS = [
 
 
 # Kolom yang ditambahkan setelah database pertama dibuat (create_all tidak menambah kolom ke tabel lama)
-_LATE_COLUMNS = {"channels": {"forward_style": "VARCHAR(10) NOT NULL DEFAULT 'asli'"}}
+_LATE_COLUMNS = {
+    "channels": {"forward_style": "VARCHAR(10) NOT NULL DEFAULT 'asli'"},
+    "signals": {"ai_data": "TEXT", "ai_at": "TIMESTAMP WITH TIME ZONE"},
+}
 
 
 def _add_missing_columns(eng) -> None:

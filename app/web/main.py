@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import math
 import secrets
 from datetime import date, datetime, timedelta
@@ -27,6 +28,8 @@ from app.parser import ParsedEntry, ParsedSignal, _clean_signal_name, family_of,
 from app.service import ingest
 from app.tracker import tp_price
 from app.web.stats import WIB, Filter, analysis, local, query_signals, sort_rows, summary
+
+log = logging.getLogger("web")
 
 BASE = Path(__file__).parent
 app = FastAPI(title="Ultrascan", docs_url=None, redoc_url=None, openapi_url=None)
@@ -287,8 +290,9 @@ def signal_page(request: Request, sid: int):
                  "low": [d.low for d in days], "close": [d.close for d in days],
                  "entry": sig.entry_price, "tp": sig.tp_price}
         _ = sig.channel.name
+        from app.ai import ai_data
         return render(request, "signal.html", sig=sig, ch=ch, days=days, same_stock=same_stock, recap=recap,
-                      chart=Markup(json.dumps(chart)), now=now)
+                      chart=Markup(json.dumps(chart)), now=now, ai=ai_data(sig) if role in ("admin", "member") else None)
 
 
 # ---------- admin ----------
@@ -461,6 +465,29 @@ def admin_signal_edit(request: Request, sid: int, csrf: str = Form(""), entry_pr
         _after_change([sid])
     flash(request, "Sinyal disimpan." + (" Hasil tracking dihitung ulang dengan harga baru." if changed else ""))
     return RedirectResponse(f"/sinyal/{sid}", status_code=303)
+
+
+@app.post("/admin/sinyal/{sid}/ai")
+def admin_signal_ai(request: Request, sid: int, csrf: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    from app.ai import DataKurang, analyze_group
+    with SessionLocal() as s:
+        sig = s.get(Signal, sid)
+        if not sig:
+            raise HTTPException(404)
+        try:
+            src = analyze_group(s, sig)
+            if src == "ai":
+                flash(request, "Analisa diperbarui.")
+            else:
+                flash(request, "AI tidak bisa dihubungi, analisa dibuat berbasis aturan. Cek AI_PROVIDER dan AI_API_KEY.", "err")
+        except DataKurang as e:
+            flash(request, f"Belum bisa dianalisa: {e}.", "err")
+        except Exception:
+            log.exception("analisa ulang gagal")
+            flash(request, "Gagal mengambil data harga. Coba lagi beberapa menit lagi.", "err")
+    return RedirectResponse(f"/sinyal/{sid}#ai", status_code=303)
 
 
 @app.post("/admin/sinyal/{sid}/hapus")
