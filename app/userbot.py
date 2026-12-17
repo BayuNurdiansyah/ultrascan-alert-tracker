@@ -32,6 +32,7 @@ log = logging.getLogger("userbot")
 class Action:
     forward_text: str | None
     signals: list[ParsedSignal]
+    new_ids: list[int] | None = None
 
 
 def build_action(channel: Channel, text: str, received_at: datetime) -> Action:
@@ -51,12 +52,30 @@ def handle_message(channel_id: int, text: str, received_at: datetime, msg_id: in
     with SessionLocal() as s:
         ch = s.get(Channel, channel_id)
         act = build_action(ch, text, received_at)
+        ids = []
         for p in act.signals:
             created = ingest(s, ch, p, tg_message_id=msg_id)
             for sig in created:
                 log.info("Sinyal baru %s %s %s @%s", ch.slug, sig.stock, sig.signal_name, sig.entry_price)
+                ids.append(sig.id)
         s.commit()
+        act.new_ids = ids
         return act
+
+
+def refresh_new(ids: list[int]) -> None:
+    """Hitung sinyal baru segera (H1 dan status), tidak menunggu jadwal 15 menit."""
+    from app.prices import YahooSource
+    from app.service import refresh_signal
+    from app.models import Signal
+    try:
+        src = YahooSource()
+        with SessionLocal() as s:
+            for i in ids:
+                refresh_signal(s, s.get(Signal, i), src)
+            s.commit()
+    except Exception as e:
+        log.warning("Refresh sinyal baru ditunda ke jadwal berikutnya: %s", e)
 
 
 # ---------- Telegram ----------
@@ -115,6 +134,8 @@ async def run() -> None:
                 act = await asyncio.to_thread(handle_message, channel_id, event.raw_text, received, event.id)
                 if act.forward_text and forward_to:
                     await _send_with_retry(cl, forward_to, act.forward_text)
+                if act.new_ids:   # forward dulu, baru hitung harga supaya alert tidak terlambat
+                    await asyncio.to_thread(refresh_new, act.new_ids)
             return handler
 
         client.add_event_handler(make_handler(ch.id, client, ch.forward_to), events.NewMessage(chats=source))

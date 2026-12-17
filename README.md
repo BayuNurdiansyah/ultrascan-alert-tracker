@@ -50,3 +50,12 @@ python -m app.userbot run
 ```
 
 Sesi login tersimpan di `data/sessions/*.session`. File ini setara akses penuh ke akun Telegram: jangan dibagikan dan jangan di-commit.
+
+## Jalankan semua (2 terminal)
+
+```fish
+python -m app.userbot run        # terminal 1: baca + teruskan alert, sinyal baru langsung dihitung
+python -m app.scheduler          # terminal 2: refresh otomatis tiap 15 menit saat jam bursa
+```
+
+Di server keduanya dijalankan sebagai service (systemd) supaya nyala 24 jam.

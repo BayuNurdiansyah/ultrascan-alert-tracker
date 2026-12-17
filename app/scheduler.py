@@ -1,0 +1,49 @@
+"""Jadwal refresh otomatis.  python -m app.scheduler
+
+- Tiap 15 menit, Senin-Jumat 09:00-16:15 WIB : refresh sinyal aktif
+- 16:30 dan 19:00 WIB                          : refresh akhir hari (candle final dari Yahoo)
+Hari libur bursa otomatis aman: Yahoo tidak mengirim candle baru, hasil tidak berubah.
+"""
+from __future__ import annotations
+
+import logging
+
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from app.db import init_db
+from app.jobs import refresh_all
+
+log = logging.getLogger("scheduler")
+TZ = "Asia/Jakarta"
+
+JOBS = [
+    ("intraday", CronTrigger(day_of_week="mon-fri", hour="9-15", minute="*/15", timezone=TZ)),
+    ("penutupan", CronTrigger(day_of_week="mon-fri", hour=16, minute="0,15,30", timezone=TZ)),
+    ("akhir-hari", CronTrigger(day_of_week="mon-fri", hour=19, minute=0, timezone=TZ)),
+]
+
+
+def _run(name: str) -> None:
+    try:
+        n = refresh_all()
+        log.info("[%s] diperbarui %s sinyal", name, n)
+    except Exception:
+        log.exception("[%s] refresh gagal", name)
+
+
+def build() -> BlockingScheduler:
+    sched = BlockingScheduler(timezone=TZ)
+    for name, trig in JOBS:
+        sched.add_job(_run, trig, args=[name], id=name, max_instances=1, coalesce=True, misfire_grace_time=300)
+    return sched
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    init_db()
+    s = build()
+    for j in s.get_jobs():
+        log.info("Jadwal %s: %s", j.id, j.trigger)
+    log.info("Scheduler berjalan. Tekan Ctrl+C untuk berhenti.")
+    s.start()
