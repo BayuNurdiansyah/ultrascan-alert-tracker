@@ -158,18 +158,37 @@ async def run() -> None:
     if not channels:
         sys.exit("Belum ada channel dengan source. Atur dulu: python -m app.userbot set ...")
 
-    clients = {}
+    # Akun yang belum login atau channel yang sumbernya tidak ditemukan dilewati (dicatat di log),
+    # supaya channel lain tetap jalan.
+    clients, skipped = {}, set()
     for ch in channels:
-        if ch.session_name not in clients:
-            c = _client(ch.session_name)
-            await c.connect()
-            if not await c.is_user_authorized():
-                sys.exit(f"Akun {ch.session_name} belum login: python -m app.userbot login {ch.session_name}")
+        if ch.session_name in clients or ch.session_name in skipped:
+            continue
+        c = _client(ch.session_name)
+        await c.connect()
+        if await c.is_user_authorized():
             clients[ch.session_name] = c
+        else:
+            skipped.add(ch.session_name)
+            await c.disconnect()
+            log.warning("Akun %s belum login, channel yang memakai akun ini dilewati. "
+                        "Login: python -m app.userbot login %s", ch.session_name, ch.session_name)
 
+    active = 0
     for ch in channels:
-        client = clients[ch.session_name]
-        source = await client.get_input_entity(_peer(ch.source_chat))
+        client = clients.get(ch.session_name)
+        if client is None:
+            continue
+        if ch.mode == "forward" and not ch.forward_to:
+            log.warning("Channel %s mode forward tanpa tujuan, dilewati", ch.slug)
+            continue
+        try:
+            source = await client.get_input_entity(_peer(ch.source_chat))
+        except Exception as e:
+            log.error("Sumber %s untuk channel %s tidak ditemukan di akun %s (%s), dilewati",
+                      ch.source_chat, ch.slug, ch.session_name, e)
+            continue
+        active += 1
 
         def make_handler(channel_id: int, cl, forward_to: str | None):
             async def handler(event):
@@ -184,6 +203,8 @@ async def run() -> None:
         client.add_event_handler(make_handler(ch.id, client, ch.forward_to), events.NewMessage(chats=source))
         log.info("Memantau %s (%s) via %s, mode %s, teruskan ke %s", ch.slug, ch.source_chat, ch.session_name,
                  ch.mode, ch.forward_to or "-")
+    if not active:
+        sys.exit("Tidak ada channel yang bisa dipantau. Cek login akun dan pengaturan: python -m app.userbot show")
 
     log.info("Userbot berjalan. Tekan Ctrl+C untuk berhenti.")
     await asyncio.gather(*(c.run_until_disconnected() for c in clients.values()))
