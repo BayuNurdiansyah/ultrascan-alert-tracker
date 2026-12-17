@@ -57,5 +57,12 @@ if __name__ == "__main__":
     init_db()
     if sys.argv[1:] == ["refresh"]:
         print(f"Diperbarui: {refresh_all()} sinyal")
+    elif sys.argv[1:] == ["recompute"]:
+        # Hitung ulang SEMUA sinyal dari awal (dipakai setelah aturan tracking berubah)
+        from sqlalchemy import update
+        with SessionLocal() as s:
+            s.execute(update(Signal).values(closed_at=None))
+            s.commit()
+        print(f"Dihitung ulang: {refresh_all()} sinyal")
     else:
-        print("Perintah: python -m app.jobs refresh")
+        print("Perintah: python -m app.jobs refresh | recompute")
