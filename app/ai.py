@@ -10,6 +10,7 @@ Alur:
 Perintah:
   python -m app.ai jalan           analisa semua sinyal baru yang belum dianalisa
   python -m app.ai sinyal 123      analisa ulang satu sinyal
+  python -m app.ai ulang           ulang analisa yang masih berbasis aturan (mis. sebelum API key diisi)
   python -m app.ai tes             cek koneksi ke penyedia AI (tanpa menyimpan apa pun)
 """
 from __future__ import annotations
@@ -384,6 +385,18 @@ if __name__ == "__main__":
             if not sig:
                 sys.exit("Sinyal tidak ditemukan")
             print(f"Sumber: {analyze_group(s, sig)}\n\n{sig.ai_analysis}")
+    elif cmd == "ulang":
+        # Ulang analisa yang dibuat berbasis aturan (mis. sebelum API key diisi)
+        with SessionLocal() as s:
+            rows = [r for r in s.scalars(select(Signal).where(Signal.ai_data.is_not(None), Signal.level == 1))
+                    if (ai_data(r) or {}).get("sumber") == "aturan"]
+            ok = 0
+            for r in rows:
+                try:
+                    ok += analyze_group(s, r) == "ai"
+                except Exception as e:
+                    print(f"Lewati {r.stock} {r.signal_name}: {e}")
+            print(f"{ok} dari {len(rows)} analisa berbasis aturan diganti analisa AI")
     elif cmd == "tes":
         prov = (settings.ai_provider or "").lower()
         if prov == "gemini" and not settings.ai_model and settings.ai_api_key:

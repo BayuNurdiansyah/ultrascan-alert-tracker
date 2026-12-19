@@ -129,6 +129,7 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 bash /www/wwwroot/ultrascan/deploy/update.sh            # tarik kode, install, tes, restart
 cd /www/wwwroot/ultrascan
 sudo -u ultrascan -H .venv/bin/python -m app.ai tes     # cek AI
+sudo -u ultrascan -H .venv/bin/python -m app.ai ulang   # ganti analisa versi aturan dengan AI
 sudo -u ultrascan -H .venv/bin/python -m app.jobs terbaru 10
 sudo -u ultrascan -H .venv/bin/python -m app.jobs hapus ID ...
 sudo -u ultrascan -H .venv/bin/python -m app.screener jalan
