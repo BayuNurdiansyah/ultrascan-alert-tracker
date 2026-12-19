@@ -255,3 +255,13 @@ def test_channel_ringkasan_jenis_banner_dan_cari_keluarga(monkeypatch):
     csrf = h.split('name="csrf" value="')[1].split('"')[0]
     c.post("/admin/membership", data={"csrf": csrf, "judul": "Join X", "kode": "ABC123", "url": "https://contoh.id/k"})
     assert "ABC123" in c.get("/channel/bot-1").text
+
+
+def test_halaman_membership_dengan_panduan(monkeypatch, tmp_path):
+    import app.web.main as m
+    monkeypatch.setattr(m, "GUIDE_PATH", tmp_path / "panduan.jpg")
+    c = _client(monkeypatch, "umum")
+    html = c.get("/membership").text
+    assert "S84618" in html and "External Community" in html and "/membership/panduan.jpg" in html
+    assert c.get("/membership/panduan.jpg").headers["content-type"] == "image/jpeg"
+    assert 'href="/membership"' in c.get("/channel/bot-1").text

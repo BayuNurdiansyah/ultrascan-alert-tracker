@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Membership · Ultrascan{% endblock %}
+{% block main %}
+{{ ui.head('users', 'Membership Ultrascan', 'Gabung lewat External Community di Stockbit untuk membuka semua fitur member.') }}
+
+<div class="ms-grid">
+  <section class="glass ms-img"><img src="{{ guide }}" alt="Panduan join External Community Ultrascan di Stockbit: klik Profil, cari External Community, masukkan kode {{ mship.kode }}" loading="eager"></section>
+
+  <div class="ms-side">
+    <section class="glass ms-code">
+      <span>Kode External Community</span>
+      <b class="num" id="ms-kode">{{ mship.kode }}</b>
+      <button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('ms-kode').textContent.trim());this.lastChild.textContent=' Tersalin'">{{ icon('copy') }}<span> Salin kode</span></button>
+    </section>
+
+    <section class="glass"><div class="hd"><h2>Cara join</h2></div>
+      <div class="bd"><ol class="steps">
+        <li>Buka aplikasi <b>Stockbit</b>, lalu klik <b>Profil</b> (pojok kiri atas).</li>
+        <li>Cari dan klik menu <b>External Community</b>.</li>
+        <li>Masukkan kode <b>{{ mship.kode }}</b>, lalu klik <b>Lanjut</b>.</li>
+      </ol>
+      <a class="btn" style="margin-top:14px;width:100%;justify-content:center" href="{{ mship.url }}" target="_blank" rel="noopener">{{ icon('users') }} Buka External Community di Stockbit</a>
+      <p class="faint" style="font-size:12px;margin:10px 0 0;word-break:break-all">{{ mship.url }}</p>
+      </div></section>
+
+    {% if role == 'umum' %}
+    <section class="glass"><div class="bd" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span class="muted" style="font-size:13.5px">Sudah jadi member?</span>
+      <a class="btn ghost sm" href="/login?next=/channel/bot-1">{{ icon('log-in') }} Masuk member</a></div></section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

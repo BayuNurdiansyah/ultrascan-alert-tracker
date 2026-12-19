@@ -57,7 +57,12 @@
         <label class="f">Link<input name="url" value="{{ mship.url }}" maxlength="200"></label>
         <div class="full actions"><button class="btn sm">{{ icon('save') }} Simpan</button></div>
       </form>
-      <p class="faint" style="font-size:12px;margin:8px 0 0">Tampil di atas halaman alert dan di setiap fitur yang terkunci untuk pengunjung umum.</p>
+      <p class="faint" style="font-size:12px;margin:8px 0 0">Tampil di atas halaman alert dan di setiap fitur yang terkunci untuk pengunjung umum. Klik banner membuka halaman <a href="/membership" style="text-decoration:underline">/membership</a>.</p>
+      <form method="post" action="/admin/membership/panduan" enctype="multipart/form-data" class="form-grid" style="margin-top:12px">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="f full">Ganti gambar panduan join<input type="file" name="gambar" accept="image/*" required></label>
+        <div class="full actions"><button class="btn ghost sm">{{ icon('save') }} Unggah gambar</button></div>
+      </form>
     </div></section>
 
   <section class="glass" id="channel"><div class="hd">{{ icon('radio') }}<h2>Channel</h2></div>

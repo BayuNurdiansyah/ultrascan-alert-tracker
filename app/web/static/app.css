@@ -733,3 +733,11 @@ main > .stats { margin-top: 18px; padding-bottom: 4px; }
 @media (min-width: 1000px) { .score { position: sticky; top: 76px; } }
 .section + .section { margin-top: 18px; }
 @media (max-width: 999px) { main > section + section, main > .board, main > .stats { margin-top: 14px; } .board { gap: 14px; } }
+.ms-grid { display: grid; gap: 14px; }
+@media (min-width: 1000px) { .ms-grid { grid-template-columns: minmax(0, 520px) minmax(0, 1fr); align-items: start; } }
+.ms-img { padding: 0; overflow: hidden; }
+.ms-img img { display: block; width: 100%; height: auto; }
+.ms-side { display: grid; gap: 14px; }
+.ms-code { display: grid; justify-items: center; gap: 6px; padding: 18px; text-align: center; }
+.ms-code > span { font-size: 12.5px; color: var(--muted); }
+.ms-code > b { font: 800 46px/1 var(--display); letter-spacing: .06em; color: var(--brand); }

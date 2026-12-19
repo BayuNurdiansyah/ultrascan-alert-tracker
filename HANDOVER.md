@@ -121,6 +121,10 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 - Gemini sempat timeout (model gemini-3.8-flash mode berpikir ~50-60 detik). Sekarang: `thinkingLevel: low`
   (otomatis dibuang kalau model menolak), timeout 120 detik, ulang maksimal 2 kali saat timeout.
 
+- Halaman **/membership**: gambar panduan join External Community dari client (`static/membership-panduan.jpg`,
+  bisa diganti admin di Kelola > Info membership, disimpan di `data/app/membership-panduan.jpg`), kode besar + salin,
+  3 langkah, tombol ke https://stockbit.com/community/S84618. Banner dan tombol "Join membership" mengarah ke sini.
+
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 
 - URL: **https://ultrascan-dev.hafter.my.id** (reverse proxy aaPanel ke `127.0.0.1:8100`, cache OFF, SSL Let's Encrypt).

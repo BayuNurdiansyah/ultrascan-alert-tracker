@@ -600,6 +600,44 @@ def admin_signal_delete(request: Request, sid: int, csrf: str = Form("")):
     return RedirectResponse(f"/channel/{slug}", status_code=303)
 
 
+# ---------- membership ----------
+GUIDE_PATH = Path("data/app/membership-panduan.jpg")       # gambar panduan unggahan admin (opsional)
+
+
+@app.get("/membership", response_class=HTMLResponse)
+def membership_page(request: Request):
+    custom = GUIDE_PATH.exists()
+    ver = int(GUIDE_PATH.stat().st_mtime) if custom else 1
+    return render(request, "membership.html", guide=f"/membership/panduan.jpg?v={ver}")
+
+
+@app.get("/membership/panduan.jpg")
+def membership_guide():
+    from fastapi.responses import FileResponse
+    path = GUIDE_PATH if GUIDE_PATH.exists() else Path(__file__).parent / "static" / "membership-panduan.jpg"
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.post("/admin/membership/panduan")
+async def admin_membership_guide(request: Request):
+    require_admin(request)
+    form = await request.form()
+    check_csrf(request, form.get("csrf", ""))
+    f = form.get("gambar")
+    data = await f.read() if f is not None and hasattr(f, "read") else b""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        im.thumbnail((1200, 1600))
+    except Exception:
+        flash(request, "File bukan gambar yang valid (JPG/PNG/WEBP).", "err")
+        return RedirectResponse("/admin#membership", status_code=303)
+    GUIDE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    im.save(GUIDE_PATH, quality=86)
+    flash(request, "Gambar panduan membership diperbarui.")
+    return RedirectResponse("/admin#membership", status_code=303)
+
+
 # ---------- aplikasi Android ----------
 APK_PATH = Path("data/app/ultrascan.apk")
 
