@@ -18,5 +18,14 @@
     </div></section>
   {% endfor %}
 </div>
+{% if semua %}
+<section class="glass" style="margin-top:14px"><div class="hd">{{ icon('activity') }}<h2>Semua waktu</h2></div>
+  <div class="bd rep-list">
+    <a class="rep-item" href="/laporan/{{ sel.slug }}/semua/all.pdf" target="_blank" rel="noopener">
+      <span><b>Dari awal sampai sekarang</b>
+        <small class="faint" style="display:block;font-size:12px">{{ semua.start.strftime('%d/%m/%Y') }} - {{ semua.end.strftime('%d/%m/%Y') }}</small></span>
+      {{ icon('download') }}</a>
+  </div></section>
+{% endif %}
 <p class="faint" style="font-size:12px;margin:12px 2px 0">Laporan berisi alert yang muncul di periode itu dengan status terbaru saat diunduh. Sinyal yang masih tracking bisa berubah jadi win atau lose, jadi unduh ulang untuk angka terbaru.</p>
 {% endblock %}

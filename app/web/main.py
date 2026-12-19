@@ -767,21 +767,25 @@ def report_page(request: Request, channel: str = "bot-1"):
         ch = s.scalar(select(Channel).where(Channel.slug == channel, Channel.mode == "track"))
         if not ch:
             raise HTTPException(404)
-        return render(request, "laporan.html", sel=ch, weeks=weeks, months=months, today=today)
+        from app.report import all_time
+        return render(request, "laporan.html", sel=ch, weeks=weeks, months=months, today=today,
+                      semua=all_time(s, ch, today))
 
 
 @app.get("/laporan/{slug}/{kind}/{value}.pdf")
 def report_pdf(request: Request, slug: str, kind: str, value: str):
     if role_of(request) not in ("admin", "member"):
         raise HTTPException(403)
-    from app.report import build_pdf, load_rows, parse_period
-    try:
-        per = parse_period(kind, value)
-    except (ValueError, IndexError):
-        raise HTTPException(404)
+    from app.report import all_time, build_pdf, load_rows, parse_period
     with SessionLocal() as s:
         ch = s.scalar(select(Channel).where(Channel.slug == slug, Channel.mode == "track"))
         if not ch:
+            raise HTTPException(404)
+        try:
+            per = all_time(s, ch, datetime.now(WIB).date()) if kind == "semua" else parse_period(kind, value)
+        except (ValueError, IndexError):
+            raise HTTPException(404)
+        if per is None:
             raise HTTPException(404)
         pdf = build_pdf(ch, per, load_rows(s, ch, per), brand=settings.brand_name)
     name = f"laporan-{slug}-{per.slug}.pdf"

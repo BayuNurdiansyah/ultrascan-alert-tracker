@@ -44,6 +44,9 @@ class Period:
 
     @property
     def label(self) -> str:
+        if self.kind == "semua":
+            s, e = self.start, self.end
+            return f"Semua waktu, {s.day} {BULAN[s.month]} {s.year} - {e.day} {BULAN[e.month]} {e.year}"
         if self.kind == "bulan":
             return f"{BULAN[self.start.month]} {self.start.year}"
         s, e = self.start, self.end
@@ -54,7 +57,7 @@ class Period:
 
     @property
     def slug(self) -> str:
-        return f"{self.kind}-{self.start.isoformat()}"
+        return f"{self.kind}-{self.end.isoformat()}" if self.kind == "semua" else f"{self.kind}-{self.start.isoformat()}"
 
 
 def week_of(d: date) -> Period:
@@ -159,20 +162,33 @@ def chart_jenis(jenis: list[dict]) -> io.BytesIO:
 def chart_harian(rows: list[Signal], p: Period) -> io.BytesIO:
     days = [p.start + timedelta(days=i) for i in range((p.end - p.start).days + 1)]
     days = [d for d in days if d.weekday() < 5]
-    idx = {d: i for i, d in enumerate(days)}
+    if len(days) > 45:          # periode panjang: per minggu (Senin)
+        weeks = sorted({d - timedelta(days=d.weekday()) for d in days})
+        idx = {d: weeks.index(d - timedelta(days=d.weekday())) for d in days}
+        days = weeks
+        weekly = True
+    else:
+        idx = {d: i for i, d in enumerate(days)}
+        weekly = False
     w, lo, tr = [0] * len(days), [0] * len(days), [0] * len(days)
     for r in rows:
         i = idx.get(_wib(r.alert_time).date())
         if i is None:
             continue
         (w if r.status == "WIN" else lo if r.status == "LOSE" else tr)[i] += 1
-    labels = [f"{HARI[d.weekday()]}\n{d.day}" if p.kind == "minggu" else str(d.day) for d in days]
+    if weekly:
+        labels = [f"{d.day}/{d.month}" for d in days]
+    else:
+        labels = [f"{HARI[d.weekday()]}\n{d.day}" if p.kind == "minggu" else
+                  (str(d.day) if p.kind == "bulan" else f"{d.day}/{d.month}") for d in days]
     fig, ax = plt.subplots(figsize=(7.2, 2.3))
     x = range(len(days))
     ax.bar(x, w, color=UP, width=.66, label="Win")
     ax.bar(x, lo, bottom=w, color=DOWN, width=.66, label="Lose")
     ax.bar(x, tr, bottom=[a + b for a, b in zip(w, lo)], color=AMBER, width=.66, label="Tracking")
     ax.set_xticks(list(x), labels)
+    if len(labels) > 25:
+        ax.tick_params(axis="x", labelrotation=90, labelsize=6.5)
     _style_ax(ax)
     ax.grid(axis="x", visible=False)
     ax.yaxis.get_major_locator().set_params(integer=True)
@@ -211,7 +227,7 @@ def build_pdf(ch: Channel, p: Period, rows: list[Signal], now: datetime | None =
         "kpi_l": ParagraphStyle("kl", fontName="Helvetica", fontSize=8, textColor=colors.HexColor(MUTED)),
         "right": ParagraphStyle("r", fontName="Helvetica", fontSize=8, alignment=TA_RIGHT, textColor=colors.HexColor(MUTED)),
     }
-    kind = "Laporan mingguan" if p.kind == "minggu" else "Laporan bulanan"
+    kind = {"minggu": "Laporan mingguan", "bulan": "Laporan bulanan"}.get(p.kind, "Laporan semua waktu")
     story = [Paragraph(f"{kind} {brand}", st["eyebrow"]), Spacer(1, 3),
              Paragraph(f"{ch.name}", st["h1"]),
              Paragraph(f"Alert {p.label}. Status per {now:%d/%m/%Y %H:%M} WIB.", st["sub"]), Spacer(1, 10)]
@@ -238,7 +254,7 @@ def build_pdf(ch: Channel, p: Period, rows: list[Signal], now: datetime | None =
     if not rows:
         story += [Spacer(1, 16), Paragraph("Belum ada alert pada periode ini.", st["sub"])]
     else:
-        story += [Paragraph("Alert per hari", st["h2"]), Image(chart_harian(rows, p), width=W, height=W * 2.3 / 7.2 * 1.08)]
+        story += [Paragraph("Alert per minggu" if (p.end - p.start).days > 63 else "Alert per hari", st["h2"]), Image(chart_harian(rows, p), width=W, height=W * 2.3 / 7.2 * 1.08)]
         story += [KeepTogether([Paragraph("Hasil per jenis sinyal", st["h2"]),
                                 Image(chart_jenis(data["jenis"]), width=W,
                                       height=W * max(1.6, .34 * len(data["jenis"]) + .6) / 7.2 * 1.04)])]
@@ -295,6 +311,12 @@ def _table(rows: list[list], widths: list[float], status_col: int | None = None)
         style.append(("ALIGN", (0, 0), (0, -1), "LEFT"))
     t.setStyle(TableStyle(style))
     return t
+
+
+def all_time(s: Session, ch: Channel, today: date) -> Period | None:
+    from sqlalchemy import func
+    first = s.scalar(select(func.min(Signal.alert_time)).where(Signal.channel_id == ch.id))
+    return Period("semua", _wib(first).date(), today) if first else None
 
 
 def parse_period(kind: str, value: str) -> Period:

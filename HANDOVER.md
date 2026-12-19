@@ -111,6 +111,9 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
   win rate + target per jenis sinyal, (daftar emiten kalau ada filter), analisa, (daftar emiten tanpa filter).
   Ketuk jenis sinyal = halaman dimuat dari atas (tanpa loncat), user geser sendiri ke daftar emiten.
 
+- Laporan PDF: tambah **Semua waktu** (dari alert pertama sampai hari ini) di bawah bulanan,
+  URL `/laporan/<channel>/semua/all.pdf`. Grafik otomatis per minggu kalau rentangnya lebih dari 45 hari bursa.
+
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 
 - URL: **https://ultrascan-dev.hafter.my.id** (reverse proxy aaPanel ke `127.0.0.1:8100`, cache OFF, SSL Let's Encrypt).

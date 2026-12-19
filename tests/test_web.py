@@ -164,6 +164,8 @@ def test_laporan_pdf_member_saja(monkeypatch):
     assert r.status_code == 200 and r.content[:4] == b"%PDF" and r.headers["content-type"] == "application/pdf"
     assert c.get(f"/laporan/bot-1/bulan/{today:%Y-%m}.pdf").content[:4] == b"%PDF"
     assert c.get("/laporan/bot-1/tahun/2026.pdf").status_code == 404
+    assert "Semua waktu" in html
+    assert c.get("/laporan/bot-1/semua/all.pdf").content[:4] == b"%PDF"
     assert c.get("/laporan/scantra/bulan/2026-12.pdf").status_code == 404
     import app.web.main as m
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
