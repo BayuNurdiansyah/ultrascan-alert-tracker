@@ -60,6 +60,24 @@ public class MainActivity extends Activity {
         root.addView(fullscreen, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
 
+        // Android 15 memaksa tampilan sampai ke belakang status bar; beri jarak sesuai tinggi status bar
+        // dan navigation bar supaya header web tidak tertutup.
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom, left, right;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                top = b.top; bottom = b.bottom; left = b.left; right = b.right;
+            } else {
+                top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
+            }
+            if (customView == null) {
+                swipe.setPadding(left, top, right, bottom);
+            }
+            return insets;
+        });
+
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

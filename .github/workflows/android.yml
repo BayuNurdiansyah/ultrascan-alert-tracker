@@ -8,13 +8,11 @@ on:
         default: "https://ultrascan-dev.hafter.my.id"
         required: true
       version_code:
-        description: "Nomor versi (angka, naikkan setiap rilis)"
-        default: "1"
-        required: true
+        description: "Nomor versi (kosong = ikut android/gradle.properties)"
+        required: false
       version_name:
-        description: "Nama versi"
-        default: "1.0"
-        required: true
+        description: "Nama versi (kosong = ikut android/gradle.properties)"
+        required: false
   push:
     paths: ["android/**", ".github/workflows/android.yml"]
 
@@ -56,11 +54,14 @@ jobs:
       - name: Build APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: >
-          gradle --no-daemon assembleRelease
-          -PappUrl="${{ github.event.inputs.app_url || 'https://ultrascan-dev.hafter.my.id' }}"
-          -PappVersionCode="${{ github.event.inputs.version_code || '1' }}"
-          -PappVersionName="${{ github.event.inputs.version_name || '1.0' }}"
+          APP_URL: ${{ github.event.inputs.app_url || 'https://ultrascan-dev.hafter.my.id' }}
+          VCODE: ${{ github.event.inputs.version_code }}
+          VNAME: ${{ github.event.inputs.version_name }}
+        run: |
+          ARGS="-PappUrl=$APP_URL"
+          [ -n "$VCODE" ] && ARGS="$ARGS -PappVersionCode=$VCODE"
+          [ -n "$VNAME" ] && ARGS="$ARGS -PappVersionName=$VNAME"
+          gradle --no-daemon assembleRelease $ARGS
 
       - name: Beri nama file
         run: cp app/build/outputs/apk/release/app-release.apk ultrascan.apk
