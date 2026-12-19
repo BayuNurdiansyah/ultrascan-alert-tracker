@@ -221,3 +221,20 @@ def test_alert_lama_masih_tracking_dianalisa_kondisi_terkini(s):
     sig.status, sig.ai_at = "WIN", None
     s.commit()
     assert ai.pending(s, now=now) == []                   # sudah selesai, tidak perlu
+
+
+def test_gemini_ulang_tanpa_thinking_dan_saat_timeout():
+    calls = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        calls.append("thinkingConfig" in body["generationConfig"])
+        if len(calls) == 1:
+            return httpx.Response(400, json={"error": {"message": "unknown field thinkingConfig"}})
+        if len(calls) == 2:
+            raise httpx.ReadTimeout("lambat")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    c = httpx.Client(transport=httpx.MockTransport(handler))
+    assert ai.call_ai("s", "p", provider="gemini", api_key="k", model="gemini-x-flash", client=c) == "ok"
+    assert calls == [True, False, False]

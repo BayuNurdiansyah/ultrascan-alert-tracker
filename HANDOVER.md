@@ -118,6 +118,9 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 - APK 1.1 (versionCode 2): isi aplikasi tidak lagi tertutup status bar/navigation bar (Android 15 edge-to-edge).
   Versi APK ikut `android/gradle.properties` kecuali diisi saat Run workflow. Naikkan versionCode setiap rilis.
 
+- Gemini sempat timeout (model gemini-3.8-flash mode berpikir ~50-60 detik). Sekarang: `thinkingLevel: low`
+  (otomatis dibuang kalau model menolak), timeout 120 detik, ulang maksimal 2 kali saat timeout.
+
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 
 - URL: **https://ultrascan-dev.hafter.my.id** (reverse proxy aaPanel ke `127.0.0.1:8100`, cache OFF, SSL Let's Encrypt).

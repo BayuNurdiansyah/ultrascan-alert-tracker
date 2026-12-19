@@ -250,7 +250,7 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
     model = model or settings.ai_model or DEFAULT_MODEL.get(provider, "")
     if not api_key or provider not in DEFAULT_MODEL:
         raise RuntimeError("AI belum diatur (AI_PROVIDER / AI_API_KEY)")
-    http = client or httpx.Client(timeout=60)
+    http = client or httpx.Client(timeout=httpx.Timeout(120, connect=15))
     try:
         if provider == "openai":
             r = http.post("https://api.openai.com/v1/chat/completions",
@@ -263,11 +263,24 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
         else:
             if model == "auto":
                 model = resolve_gemini_model(api_key, http)
-            r = http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                          headers={"x-goog-api-key": api_key},
-                          json={"systemInstruction": {"parts": [{"text": system}]},
-                                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                                "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048}})
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            body = {"systemInstruction": {"parts": [{"text": system}]},
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048,
+                                         "thinkingConfig": {"thinkingLevel": "low"}}}
+            r = None
+            for attempt in range(3):
+                try:
+                    r = http.post(url, headers={"x-goog-api-key": api_key}, json=body)
+                except httpx.TimeoutException:
+                    if attempt == 2:
+                        raise
+                    log.info("Gemini lambat menjawab, mencoba lagi")
+                    continue
+                if r.status_code == 400 and "thinkingConfig" in body["generationConfig"]:
+                    body["generationConfig"].pop("thinkingConfig")   # model tidak mendukung, ulang tanpa
+                    continue
+                break
             r.raise_for_status()
             parts = r.json()["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts)
