@@ -99,6 +99,11 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 9. Kotak cari selalu tampil: kode emiten, jenis sinyal (dikelompokkan per keluarga + "Semua ARB HUNTER" dll),
    urutkan (terbaru / kenaikan terbesar / floating), rentang tanggal, chip filter aktif + hapus.
 
+### Revisi client 19 Des (batch 2)
+
+- Kartu **Analisa AI** dipindah tepat di bawah ringkasan emiten (di atas grafik pergerakan), full width dan lebih mencolok.
+  Desktop: indikator + pola di kiri, teks analisa di kanan. Tombol lompat Tracking/AI di HP dihapus karena tidak perlu lagi.
+
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 
 - URL: **https://ultrascan-dev.hafter.my.id** (reverse proxy aaPanel ke `127.0.0.1:8100`, cache OFF, SSL Let's Encrypt).
