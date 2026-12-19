@@ -104,7 +104,7 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 - Kartu **Analisa AI** dipindah tepat di bawah ringkasan emiten (di atas grafik pergerakan), full width dan lebih mencolok.
   Desktop: indikator + pola di kiri, teks analisa di kanan. Tombol lompat Tracking/AI di HP dihapus karena tidak perlu lagi.
 
-- Floating sekarang menampilkan "harga terakhir" di bawah persennya.
+- Floating sekarang menampilkan "harga terakhir" di bawah persennya, plus catatan "jika masih hold" (detail, tabel, kartu HP).
 - Kalau ada filter aktif (jenis, emiten, tanggal, status), daftar emiten tampil tepat di bawah ringkasan
   (bukan di dasar halaman); tanpa filter tetap di bawah analisa.
 - Urutan halaman channel: banner membership, judul, kartu Total alert/Tracking aktif/Target tercapai/Rata-rata gain,

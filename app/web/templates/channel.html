@@ -60,7 +60,7 @@
       <th><a class="{{ 'on' if f.sort=='waktu' }}" href="{{ qs(f, sort='waktu', order='asc' if f.sort=='waktu' and f.order=='desc' else 'desc') }}#tabel">Waktu alert {{ icon('arrow-up-down') }}</a></th>
       <th>Emiten</th><th>Harga sinyal</th><th>Target</th><th>High hari alert</th><th>Peak</th>
       <th><a class="{{ 'on' if f.sort=='gain' }}" href="{{ qs(f, sort='gain', order='asc' if f.sort=='gain' and f.order=='desc' else 'desc') }}#tabel">Max gain {{ icon('arrow-up-down') }}</a></th>
-      <th><a class="{{ 'on' if f.sort=='floating' }}" href="{{ qs(f, sort='floating', order='asc' if f.sort=='floating' and f.order=='desc' else 'desc') }}#tabel">Floating {{ icon('arrow-up-down') }}</a></th>
+      <th><a class="{{ 'on' if f.sort=='floating' }}" href="{{ qs(f, sort='floating', order='asc' if f.sort=='floating' and f.order=='desc' else 'desc') }}#tabel">Floating <small style="font-weight:500;text-transform:none">(jika hold)</small> {{ icon('arrow-up-down') }}</a></th>
       <th>Pergerakan H1-H30</th><th>Status</th></tr></thead>
     <tbody>
     {% for r in rows %}{% set t = local(r.alert_time) %}
@@ -86,7 +86,7 @@
       <div><div class="gain {{ 'up' if (r.max_gain_pct or 0) > 0 else 'muted' }}">{{ pct(r.max_gain_pct) }}</div>
         <div style="text-align:right;margin-top:4px"><span class="st {{ r.status }}">{{ status_text(r) }}</span></div></div>
       <div class="row"><span>Harga sinyal<b>{{ rp(r.entry_price) }}</b></span><span>Peak<b>{{ rp(r.peak_high) }}</b></span>
-        <span>Floating<b class="{{ 'up' if (r.floating_pct or 0) > 0 else 'down' if (r.floating_pct or 0) < 0 else '' }}">{{ pct(r.floating_pct) }}</b></span></div>
+        <span>Floating <i class="fact-note">jika hold</i><b class="{{ 'up' if (r.floating_pct or 0) > 0 else 'down' if (r.floating_pct or 0) < 0 else '' }}">{{ pct(r.floating_pct) }}</b></span></div>
       {{ spark(r, 300, 34) }}
     </a>
     {% endfor %}

@@ -741,3 +741,4 @@ main > .stats { margin-top: 18px; padding-bottom: 4px; }
 .ms-code { display: grid; justify-items: center; gap: 6px; padding: 18px; text-align: center; }
 .ms-code > span { font-size: 12.5px; color: var(--muted); }
 .ms-code > b { font: 800 46px/1 var(--display); letter-spacing: .06em; color: var(--brand); }
+.fact-note { font-size: 10.5px; font-style: normal; font-weight: 500; color: var(--faint); text-transform: none; letter-spacing: 0; }
