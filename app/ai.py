@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import sys
+import time
 from datetime import datetime, timedelta
 
 import httpx
@@ -36,6 +37,7 @@ log = logging.getLogger("ai")
 LOOKBACK_DAYS = {"15m": 12, "30m": 20, "1h": 35, "2h": 50, "1d": 150}
 INTRADAY_LIMIT_DAYS = 58          # Yahoo hanya menyimpan candle intraday sekitar 60 hari
 PENDING_WINDOW = timedelta(days=3)
+BATCH_PAUSE = 8.0                 # detik jeda antar analisa beruntun (Gemini gratis membatasi per menit)
 YAHOO_DELAY = timedelta(minutes=20)
 DEFAULT_MODEL = {"openai": "gpt-5.4-mini", "gemini": "auto"}
 _GEMINI_FALLBACK = "gemini-flash-latest"
@@ -243,6 +245,23 @@ def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, 
 
 
 # ---------- penyedia AI ----------
+def _sleep(sec: float) -> None:
+    time.sleep(sec)
+
+
+def _retry_after(r: httpx.Response) -> float:
+    """Detik tunggu yang diminta server saat 429 (header Retry-After atau retryDelay Gemini)."""
+    try:
+        if r.headers.get("retry-after"):
+            return float(r.headers["retry-after"])
+        for d in r.json().get("error", {}).get("details", []):
+            if "retryDelay" in d:
+                return float(str(d["retryDelay"]).rstrip("s"))
+    except (ValueError, TypeError):
+        pass
+    return 20.0
+
+
 def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str | None = None,
             model: str | None = None, client: httpx.Client | None = None) -> str:
     provider = (provider or settings.ai_provider or "").lower()
@@ -253,11 +272,16 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
     http = client or httpx.Client(timeout=httpx.Timeout(120, connect=15))
     try:
         if provider == "openai":
-            r = http.post("https://api.openai.com/v1/chat/completions",
-                          headers={"Authorization": f"Bearer {api_key}"},
-                          json={"model": model, "max_completion_tokens": 2000,
-                                "messages": [{"role": "system", "content": system},
-                                             {"role": "user", "content": prompt}]})
+            for attempt in range(4):
+                r = http.post("https://api.openai.com/v1/chat/completions",
+                              headers={"Authorization": f"Bearer {api_key}"},
+                              json={"model": model, "max_completion_tokens": 2000,
+                                    "messages": [{"role": "system", "content": system},
+                                                 {"role": "user", "content": prompt}]})
+                if r.status_code == 429 and attempt < 3:
+                    _sleep(min(_retry_after(r), 65))
+                    continue
+                break
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
         else:
@@ -269,16 +293,21 @@ def call_ai(system: str, prompt: str, provider: str | None = None, api_key: str 
                     "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048,
                                          "thinkingConfig": {"thinkingLevel": "low"}}}
             r = None
-            for attempt in range(3):
+            for attempt in range(5):
                 try:
                     r = http.post(url, headers={"x-goog-api-key": api_key}, json=body)
                 except httpx.TimeoutException:
-                    if attempt == 2:
+                    if attempt == 4:
                         raise
                     log.info("Gemini lambat menjawab, mencoba lagi")
                     continue
                 if r.status_code == 400 and "thinkingConfig" in body["generationConfig"]:
                     body["generationConfig"].pop("thinkingConfig")   # model tidak mendukung, ulang tanpa
+                    continue
+                if r.status_code == 429 and attempt < 4:
+                    wait = min(_retry_after(r), 65)
+                    log.info("Batas permintaan Gemini tercapai, tunggu %.0f detik", wait)
+                    _sleep(wait)
                     continue
                 break
             r.raise_for_status()
@@ -366,7 +395,9 @@ def analyze_pending(session_factory=None, **kw) -> int:
     from app.db import SessionLocal
     n = 0
     with (session_factory or SessionLocal)() as s:
-        for sig in pending(s):
+        for i, sig in enumerate(pending(s)):
+            if i:
+                _sleep(BATCH_PAUSE)
             try:
                 analyze_group(s, sig, **kw)
                 n += 1
@@ -404,7 +435,9 @@ if __name__ == "__main__":
             rows = [r for r in s.scalars(select(Signal).where(Signal.ai_data.is_not(None), Signal.level == 1))
                     if (ai_data(r) or {}).get("sumber") == "aturan"]
             ok = 0
-            for r in rows:
+            for i, r in enumerate(rows):
+                if i:
+                    _sleep(BATCH_PAUSE)
                 try:
                     ok += analyze_group(s, r) == "ai"
                 except Exception as e:

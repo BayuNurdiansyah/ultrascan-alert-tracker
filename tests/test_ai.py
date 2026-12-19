@@ -238,3 +238,18 @@ def test_gemini_ulang_tanpa_thinking_dan_saat_timeout():
     c = httpx.Client(transport=httpx.MockTransport(handler))
     assert ai.call_ai("s", "p", provider="gemini", api_key="k", model="gemini-x-flash", client=c) == "ok"
     assert calls == [True, False, False]
+
+
+def test_429_tunggu_lalu_ulang(monkeypatch):
+    waits, n = [], []
+    monkeypatch.setattr(ai, "_sleep", waits.append)
+
+    def handler(req):
+        n.append(1)
+        if len(n) == 1:
+            return httpx.Response(429, json={"error": {"details": [{"retryDelay": "7s"}]}})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    c = httpx.Client(transport=httpx.MockTransport(handler))
+    assert ai.call_ai("s", "p", provider="gemini", api_key="k", model="gemini-x-flash", client=c) == "ok"
+    assert waits == [7.0]

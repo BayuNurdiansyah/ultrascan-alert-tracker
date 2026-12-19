@@ -119,7 +119,10 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
   Versi APK ikut `android/gradle.properties` kecuali diisi saat Run workflow. Naikkan versionCode setiap rilis.
 
 - Gemini sempat timeout (model gemini-3.8-flash mode berpikir ~50-60 detik). Sekarang: `thinkingLevel: low`
-  (otomatis dibuang kalau model menolak), timeout 120 detik, ulang maksimal 2 kali saat timeout.
+  (otomatis dibuang kalau model menolak), timeout 120 detik, ulang saat timeout.
+- Gemini gratis membatasi permintaan per menit (429). Sekarang: jeda 8 detik antar analisa beruntun
+  (`BATCH_PAUSE` di app/ai.py), dan saat 429 menunggu sesuai `retryDelay`/`Retry-After` lalu mengulang.
+  Sisa yang tetap gagal tersimpan sebagai analisa aturan; jalankan `app.ai ulang` lagi nanti.
 
 - Halaman **/membership**: gambar panduan join External Community dari client (`static/membership-panduan.jpg`,
   bisa diganti admin di Kelola > Info membership, disimpan di `data/app/membership-panduan.jpg`), kode besar + salin,
