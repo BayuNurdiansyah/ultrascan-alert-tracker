@@ -102,7 +102,7 @@
   <div class="empty">Tidak ada sinyal yang cocok. <a href="/channel/{{ ch.slug }}#tabel" style="text-decoration:underline">Hapus semua filter</a></div>
   {% endif %}
 </section>{% endset %}
-{{ ui.membership_banner() }}
+{% if role == 'umum' %}{{ ui.membership_banner() }}{% endif %}
 {% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
   'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
   <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>

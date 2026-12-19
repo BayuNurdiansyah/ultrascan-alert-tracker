@@ -245,7 +245,7 @@ def test_csv_per_sinyal_ikut_aturan_jeda(monkeypatch):
 def test_channel_ringkasan_jenis_banner_dan_cari_keluarga(monkeypatch):
     c = _client(monkeypatch, "member")
     html = c.get("/channel/bot-1").text
-    assert "Membership" in html and "S84618" in html and "Target tercapai per jenis sinyal" in html
+    assert 'class="mship"' not in html and "Target tercapai per jenis sinyal" in html
     assert "feed-row" not in html and "Cari kode emiten" in html
     fam = c.get("/channel/bot-1?signal=fam:SCALP").text
     assert "Hapus semua" in fam
@@ -254,6 +254,7 @@ def test_channel_ringkasan_jenis_banner_dan_cari_keluarga(monkeypatch):
     h = c.get("/admin").text
     csrf = h.split('name="csrf" value="')[1].split('"')[0]
     c.post("/admin/membership", data={"csrf": csrf, "judul": "Join X", "kode": "ABC123", "url": "https://contoh.id/k"})
+    monkeypatch.setattr(m, "role_of", lambda r: "umum")
     assert "ABC123" in c.get("/channel/bot-1").text
 
 

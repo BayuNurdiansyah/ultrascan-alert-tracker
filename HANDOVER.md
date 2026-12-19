@@ -91,7 +91,7 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 3. AI ada di halaman tiap emiten. Di HP ada tombol lompat **Tracking H1-H30 / Analisa AI**. Fitur member yang
    dibuka pengunjung umum (AI, Backtest, Laporan, Video) menampilkan kotak **Khusus membership** + tombol join.
 4. Banner **Membership** (Join External Community Stockbit, kode S84618, https://stockbit.com/community/S84618)
-   di atas halaman alert dan manual. Bisa diubah admin di Kelola > Info membership (tabel settings, key `membership`).
+   di atas halaman alert dan manual, **hanya untuk pengunjung umum** (member/admin tidak melihatnya). Bisa diubah admin di Kelola > Info membership (tabel settings, key `membership`).
 5. Feed "Alert terbaru" dihapus.
 6. Kartu "Kena target di hari alert" punya tombol **Lihat sebaran hari kena target** (H1..H10, H11+, rata-rata, median, persen sampai H3).
 8. Backtest: tiap jenis punya link **lihat emiten**. Alert lama yang **masih TRACKING** ikut dianalisa AI dengan
