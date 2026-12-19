@@ -107,6 +107,9 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 - Floating sekarang menampilkan "harga terakhir" di bawah persennya.
 - Kalau ada filter aktif (jenis, emiten, tanggal, status), daftar emiten tampil tepat di bawah ringkasan
   (bukan di dasar halaman); tanpa filter tetap di bawah analisa.
+- Urutan halaman channel: banner membership, judul, kartu Total alert/Tracking aktif/Target tercapai/Rata-rata gain,
+  win rate + target per jenis sinyal, (daftar emiten kalau ada filter), analisa, (daftar emiten tanpa filter).
+  Ketuk jenis sinyal = halaman dimuat dari atas (tanpa loncat), user geser sendiri ke daftar emiten.
 
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 

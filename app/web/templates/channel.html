@@ -114,6 +114,17 @@
   Member melihatnya langsung beserta analisa AI. <a href="/login?next={{ path }}">Masuk member</a></span></div>
 {% endif %}
 
+<section class="stats">
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--glass-2)">{{ icon('bell') }}</span>Total alert</div>
+    <div class="val">{{ sm.total }}</div><div class="sub">per hari, 14 hari bursa terakhir</div><canvas id="sp-total"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--amber-bg);color:var(--amber)">{{ icon('activity') }}</span>Tracking aktif</div>
+    <div class="val" style="color:var(--amber)">{{ sm.tracking }}</div><div class="sub">{{ sm.waiting }} menunggu harga entry</div><canvas id="sp-track"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('target') }}</span>Target tercapai</div>
+    <div class="val up">{{ sm.win }}</div><div class="sub">target +1,5% dalam 30 hari bursa</div><canvas id="sp-win"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('trending-up') }}</span>Rata-rata max gain</div>
+    <div class="val up">{{ pct(sm.avg_gain) }}</div><div class="sub">kenaikan tertinggi per sinyal, per hari alert</div><canvas id="sp-rate"></canvas></div>
+</section>
+
 <section class="board">
   <div class="glass score">
     {% set wr = sm.win_rate or 0 %}{% set C = 402.1 %}
@@ -139,14 +150,14 @@
     <div class="fam-list">
       {% for fm in an_all.families %}
       <div class="fam {{ 'on' if f.signal == 'fam:' ~ fm.name or f.signal in fm.signals|map(attribute='name')|list }}">
-        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}#tabel">
+        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}">
           <span class="fam-n">{{ fm.name }}</span>
           <span class="fam-c"><b class="up num">{{ fm.win }}</b><span class="faint">/{{ fm.total }}</span></span>
           <span class="fam-w">{{ pct(fm.winrate, sign=False, nd=1) if fm.winrate is not none else '-' }}</span>
         </a>
         {% if fm.signals|length > 1 or fm.signals[0].name != fm.name %}
         <div class="fam-sigs">{% for g in fm.signals %}
-          <a href="{{ qs(f, signal=g.name, page=1) }}#tabel" class="{{ 'on' if f.signal == g.name }}">
+          <a href="{{ qs(f, signal=g.name, page=1) }}" class="{{ 'on' if f.signal == g.name }}">
             <span>{{ g.name }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
             <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span></a>
         {% endfor %}</div>{% endif %}
@@ -159,16 +170,7 @@
 
 {% if filtered %}{{ tabel_html }}{% endif %}
 
-<section class="stats">
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--glass-2)">{{ icon('bell') }}</span>Total alert</div>
-    <div class="val">{{ sm.total }}</div><div class="sub">per hari, 14 hari bursa terakhir</div><canvas id="sp-total"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--amber-bg);color:var(--amber)">{{ icon('activity') }}</span>Tracking aktif</div>
-    <div class="val" style="color:var(--amber)">{{ sm.tracking }}</div><div class="sub">{{ sm.waiting }} menunggu harga entry</div><canvas id="sp-track"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('target') }}</span>Target tercapai</div>
-    <div class="val up">{{ sm.win }}</div><div class="sub">target +1,5% dalam 30 hari bursa</div><canvas id="sp-win"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('trending-up') }}</span>Rata-rata max gain</div>
-    <div class="val up">{{ pct(sm.avg_gain) }}</div><div class="sub">kenaikan tertinggi per sinyal, per hari alert</div><canvas id="sp-rate"></canvas></div>
-</section>
+
 
 <section class="glass section" id="analisa">
   <div class="hd"><h2>Analisa channel</h2><span class="faint" style="font-size:12px">Ikut filter tabel di bawah</span></div>
