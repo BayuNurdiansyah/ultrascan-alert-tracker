@@ -104,6 +104,10 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 - Kartu **Analisa AI** dipindah tepat di bawah ringkasan emiten (di atas grafik pergerakan), full width dan lebih mencolok.
   Desktop: indikator + pola di kiri, teks analisa di kanan. Tombol lompat Tracking/AI di HP dihapus karena tidak perlu lagi.
 
+- Floating sekarang menampilkan "harga terakhir" di bawah persennya.
+- Kalau ada filter aktif (jenis, emiten, tanggal, status), daftar emiten tampil tepat di bawah ringkasan
+  (bukan di dasar halaman); tanpa filter tetap di bawah analisa.
+
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 
 - URL: **https://ultrascan-dev.hafter.my.id** (reverse proxy aaPanel ke `127.0.0.1:8100`, cache OFF, SSL Let's Encrypt).

@@ -11,121 +11,9 @@
 </svg>{% else %}<span class="faint" style="font-size:12px;display:block">{{ 'Baru hari pertama' if r.days else 'Menunggu harga' }}</span>{% endif %}{% endmacro %}
 
 {% block main %}
-{{ ui.membership_banner() }}
-{% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
-  'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
-  <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>
-  <nav class="tabs hide-m">{% for c in channels %}<a href="/channel/{{ c.slug }}" class="{{ 'on' if c.id == ch.id }}">{{ c.name }}</a>{% endfor %}</nav>
-{% endcall %}
-
-{% if role == 'umum' %}
-<div class="note">{{ icon('clock') }}<span>Alert tampil untuk publik {{ ch.public_delay_minutes // 60 }} jam setelah muncul.
-  Member melihatnya langsung beserta analisa AI. <a href="/login?next={{ path }}">Masuk member</a></span></div>
-{% endif %}
-
-<section class="board">
-  <div class="glass score">
-    {% set wr = sm.win_rate or 0 %}{% set C = 402.1 %}
-    <div class="ring">
-      <svg viewBox="0 0 150 150" aria-hidden="true">
-        <circle cx="75" cy="75" r="64" fill="none" stroke="var(--edge)" stroke-width="12"/>
-        <circle cx="75" cy="75" r="64" fill="none" stroke="var(--up)" stroke-width="12" stroke-linecap="round"
-          stroke-dasharray="{{ C * wr / 100 }} {{ C }}"/>
-      </svg>
-      <div class="c"><b>{{ pct(sm.win_rate, sign=False, nd=1) if sm.win_rate is not none else '-' }}</b><span>win rate</span></div>
-    </div>
-    <div class="tally">
-      <div><span>Target tercapai</span><b class="up">{{ sm.win }}</b></div>
-      <div><span>Tidak tercapai</span><b class="down">{{ sm.lose }}</b></div>
-      <div><span>Masih dipantau</span><b style="color:var(--amber)">{{ sm.tracking + sm.waiting }}</b></div>
-    </div>
-  </div>
-
-  <div class="glass fams">
-    <div class="hd"><h2>Target tercapai per jenis sinyal</h2><span class="grow" style="flex:1"></span>
-      <span class="faint" style="font-size:12px">ketuk untuk lihat emiten</span></div>
-    {% if an_all.families %}
-    <div class="fam-list">
-      {% for fm in an_all.families %}
-      <div class="fam {{ 'on' if f.signal == 'fam:' ~ fm.name or f.signal in fm.signals|map(attribute='name')|list }}">
-        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}#tabel">
-          <span class="fam-n">{{ fm.name }}</span>
-          <span class="fam-c"><b class="up num">{{ fm.win }}</b><span class="faint">/{{ fm.total }}</span></span>
-          <span class="fam-w">{{ pct(fm.winrate, sign=False, nd=1) if fm.winrate is not none else '-' }}</span>
-        </a>
-        {% if fm.signals|length > 1 or fm.signals[0].name != fm.name %}
-        <div class="fam-sigs">{% for g in fm.signals %}
-          <a href="{{ qs(f, signal=g.name, page=1) }}#tabel" class="{{ 'on' if f.signal == g.name }}">
-            <span>{{ g.name }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
-            <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span></a>
-        {% endfor %}</div>{% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}<div class="empty">Belum ada alert di channel ini.</div>{% endif %}
-  </div>
-</section>
-
-<section class="stats">
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--glass-2)">{{ icon('bell') }}</span>Total alert</div>
-    <div class="val">{{ sm.total }}</div><div class="sub">per hari, 14 hari bursa terakhir</div><canvas id="sp-total"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--amber-bg);color:var(--amber)">{{ icon('activity') }}</span>Tracking aktif</div>
-    <div class="val" style="color:var(--amber)">{{ sm.tracking }}</div><div class="sub">{{ sm.waiting }} menunggu harga entry</div><canvas id="sp-track"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('target') }}</span>Target tercapai</div>
-    <div class="val up">{{ sm.win }}</div><div class="sub">target +1,5% dalam 30 hari bursa</div><canvas id="sp-win"></canvas></div>
-  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('trending-up') }}</span>Rata-rata max gain</div>
-    <div class="val up">{{ pct(sm.avg_gain) }}</div><div class="sub">kenaikan tertinggi per sinyal, per hari alert</div><canvas id="sp-rate"></canvas></div>
-</section>
-
-<section class="glass section" id="analisa">
-  <div class="hd"><h2>Analisa channel</h2><span class="faint" style="font-size:12px">Ikut filter tabel di bawah</span></div>
-  <div class="bd an-grid">
-    <div class="an"><h3>Jam paling ramai</h3><p class="desc">Jumlah alert per jam bursa</p>
-      <div class="chart"><canvas id="c-hour"></canvas></div>
-      <div class="foot">{% for h, n in an.top_hours %}<span class="tag"><b>{{ h }}</b> {{ n }} alert</span>{% else %}Belum ada data{% endfor %}</div></div>
-    <div class="an"><h3>Kena target di hari alert</h3><p class="desc">Sinyal yang sudah menyentuh target sebelum bursa tutup hari itu</p>
-      <div class="gauge"><canvas id="c-gauge"></canvas><div class="c"><b>{{ pct(an.hit_h1_pct, sign=False, nd=1) if an.hit_h1_pct is not none else '-' }}</b></div></div>
-      <div class="foot"><span class="tag"><b>{{ an.hit_h1 }}</b> sinyal langsung kena target</span></div>
-      {% if an.hit_stats.n %}
-      <details class="hitd">
-        <summary>{{ icon('chart-column') }} Lihat sebaran hari kena target</summary>
-        <div class="hitd-in">
-          <div class="hitd-facts">
-            <span>Rata-rata <b>H{{ ('%g' % an.hit_stats.avg).replace('.', ',') }}</b></span>
-            <span>Median <b>H{{ ('%g' % an.hit_stats.median).replace('.', ',') }}</b></span>
-            <span>Sampai H3 <b>{{ pct(an.hit_stats.h3_pct, sign=False, nd=0) }}</b></span>
-          </div>
-          {% set mx = (an.hit_days|map(attribute='n')|max) or 1 %}
-          {% for d in an.hit_days %}
-          <div class="hitd-row"><span class="num">{{ d.label }}</span>
-            <span class="hitd-bar"><i style="width:{{ (d.n / mx * 100)|round(1) }}%"></i></span>
-            <b class="num">{{ d.n }}</b><span class="faint num">{{ pct(d.pct, sign=False, nd=0) }}</span></div>
-          {% endfor %}
-          <p class="faint" style="font-size:12px;margin:6px 0 0">Dari {{ an.hit_stats.n }} sinyal yang kena target. H1 = hari alert.</p>
-        </div>
-      </details>{% endif %}</div>
-    <div class="an"><h3>Win rate per jam</h3><p class="desc">Hijau di atas 70%, kuning 50-70%, merah di bawah 50%</p>
-      <div class="hours">{% for h in an.hour_winrate %}
-        <div><span class="num" style="font-size:16px">{{ h.jam }}</span>
-          <div class="meter"><i style="width:{{ h.pct or 0 }}%;background:{{ 'var(--up)' if (h.pct or 0) >= 70 else 'var(--amber)' if (h.pct or 0) >= 50 else 'var(--down)' }}"></i></div>
-          <b class="num" style="text-align:right;font-size:16px">{{ (h.pct ~ '%') if h.pct is not none else '-' }}</b>
-          <span class="faint num" style="text-align:right">{{ h.win }}/{{ h.total }}</span></div>{% endfor %}</div></div>
-    <div class="an"><h3>Muncul berulang di hari yang sama</h3><p class="desc">Emiten yang keluar alert lebih dari sekali dalam satu hari</p>
-      <div class="repeat">{% for r in an.repeats %}
-        <a href="{{ qs(f, stock=r.stock) }}#tabel"><span><span class="code">{{ r.stock }}</span><span class="faint" style="font-size:12px">{{ r.date.strftime('%d/%m') }}, jam {{ r.times|join(', ') }}</span></span>
-          <span class="st TRACKING" style="padding:2px 8px">{{ r.n }}x</span></a>
-      {% else %}<span class="faint">Belum ada emiten berulang.</span>{% endfor %}</div></div>
-    <div class="an"><h3>Alert per hari</h3><p class="desc">Senin sampai Jumat</p>
-      <div class="chart"><canvas id="c-day"></canvas></div>
-      <div class="foot">{% if an.top_day %}<span class="tag">Paling banyak hari <b>{{ an.top_day }}</b></span>{% endif %}</div></div>
-    <div class="an"><h3>Win dan lose per hari</h3><p class="desc">Sinyal yang sudah selesai dipantau</p>
-      <div class="chart"><canvas id="c-wl"></canvas></div>
-      <div class="foot"><span class="st WIN">Win</span><span class="st LOSE">Lose</span></div></div>
-  </div>
-</section>
-
-<section class="glass section" id="tabel">
-  <div class="hd"><h2>Semua sinyal</h2><span class="faint" style="font-size:13px">{{ total_rows }} hasil</span><span class="grow"></span>
+{% set filtered = f.signal or f.stock or f.start or f.status %}
+{% set tabel_html %}<section class="glass section" id="tabel">
+  <div class="hd"><h2>{{ (f.signal[4:] if f.signal.startswith("fam:") else f.signal) or f.stock or "Semua sinyal" }}</h2><span class="faint" style="font-size:13px">{{ total_rows }} hasil</span><span class="grow"></span>
     <a class="btn ghost sm" href="/channel/{{ ch.slug }}/csv{{ qs(f) }}">{{ icon('download') }} Download CSV</a></div>
   <form class="filters" method="get" action="/channel/{{ ch.slug }}#tabel">
     <div class="chips">
@@ -213,7 +101,123 @@
   {% else %}
   <div class="empty">Tidak ada sinyal yang cocok. <a href="/channel/{{ ch.slug }}#tabel" style="text-decoration:underline">Hapus semua filter</a></div>
   {% endif %}
+</section>{% endset %}
+{{ ui.membership_banner() }}
+{% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
+  'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
+  <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>
+  <nav class="tabs hide-m">{% for c in channels %}<a href="/channel/{{ c.slug }}" class="{{ 'on' if c.id == ch.id }}">{{ c.name }}</a>{% endfor %}</nav>
+{% endcall %}
+
+{% if role == 'umum' %}
+<div class="note">{{ icon('clock') }}<span>Alert tampil untuk publik {{ ch.public_delay_minutes // 60 }} jam setelah muncul.
+  Member melihatnya langsung beserta analisa AI. <a href="/login?next={{ path }}">Masuk member</a></span></div>
+{% endif %}
+
+<section class="board">
+  <div class="glass score">
+    {% set wr = sm.win_rate or 0 %}{% set C = 402.1 %}
+    <div class="ring">
+      <svg viewBox="0 0 150 150" aria-hidden="true">
+        <circle cx="75" cy="75" r="64" fill="none" stroke="var(--edge)" stroke-width="12"/>
+        <circle cx="75" cy="75" r="64" fill="none" stroke="var(--up)" stroke-width="12" stroke-linecap="round"
+          stroke-dasharray="{{ C * wr / 100 }} {{ C }}"/>
+      </svg>
+      <div class="c"><b>{{ pct(sm.win_rate, sign=False, nd=1) if sm.win_rate is not none else '-' }}</b><span>win rate</span></div>
+    </div>
+    <div class="tally">
+      <div><span>Target tercapai</span><b class="up">{{ sm.win }}</b></div>
+      <div><span>Tidak tercapai</span><b class="down">{{ sm.lose }}</b></div>
+      <div><span>Masih dipantau</span><b style="color:var(--amber)">{{ sm.tracking + sm.waiting }}</b></div>
+    </div>
+  </div>
+
+  <div class="glass fams">
+    <div class="hd"><h2>Target tercapai per jenis sinyal</h2><span class="grow" style="flex:1"></span>
+      <span class="faint" style="font-size:12px">ketuk untuk lihat emiten</span></div>
+    {% if an_all.families %}
+    <div class="fam-list">
+      {% for fm in an_all.families %}
+      <div class="fam {{ 'on' if f.signal == 'fam:' ~ fm.name or f.signal in fm.signals|map(attribute='name')|list }}">
+        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}#tabel">
+          <span class="fam-n">{{ fm.name }}</span>
+          <span class="fam-c"><b class="up num">{{ fm.win }}</b><span class="faint">/{{ fm.total }}</span></span>
+          <span class="fam-w">{{ pct(fm.winrate, sign=False, nd=1) if fm.winrate is not none else '-' }}</span>
+        </a>
+        {% if fm.signals|length > 1 or fm.signals[0].name != fm.name %}
+        <div class="fam-sigs">{% for g in fm.signals %}
+          <a href="{{ qs(f, signal=g.name, page=1) }}#tabel" class="{{ 'on' if f.signal == g.name }}">
+            <span>{{ g.name }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
+            <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span></a>
+        {% endfor %}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">Belum ada alert di channel ini.</div>{% endif %}
+  </div>
 </section>
+
+{% if filtered %}{{ tabel_html }}{% endif %}
+
+<section class="stats">
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--glass-2)">{{ icon('bell') }}</span>Total alert</div>
+    <div class="val">{{ sm.total }}</div><div class="sub">per hari, 14 hari bursa terakhir</div><canvas id="sp-total"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--amber-bg);color:var(--amber)">{{ icon('activity') }}</span>Tracking aktif</div>
+    <div class="val" style="color:var(--amber)">{{ sm.tracking }}</div><div class="sub">{{ sm.waiting }} menunggu harga entry</div><canvas id="sp-track"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('target') }}</span>Target tercapai</div>
+    <div class="val up">{{ sm.win }}</div><div class="sub">target +1,5% dalam 30 hari bursa</div><canvas id="sp-win"></canvas></div>
+  <div class="glass stat"><div class="lbl"><span class="dot" style="background:var(--up-bg);color:var(--up)">{{ icon('trending-up') }}</span>Rata-rata max gain</div>
+    <div class="val up">{{ pct(sm.avg_gain) }}</div><div class="sub">kenaikan tertinggi per sinyal, per hari alert</div><canvas id="sp-rate"></canvas></div>
+</section>
+
+<section class="glass section" id="analisa">
+  <div class="hd"><h2>Analisa channel</h2><span class="faint" style="font-size:12px">Ikut filter tabel di bawah</span></div>
+  <div class="bd an-grid">
+    <div class="an"><h3>Jam paling ramai</h3><p class="desc">Jumlah alert per jam bursa</p>
+      <div class="chart"><canvas id="c-hour"></canvas></div>
+      <div class="foot">{% for h, n in an.top_hours %}<span class="tag"><b>{{ h }}</b> {{ n }} alert</span>{% else %}Belum ada data{% endfor %}</div></div>
+    <div class="an"><h3>Kena target di hari alert</h3><p class="desc">Sinyal yang sudah menyentuh target sebelum bursa tutup hari itu</p>
+      <div class="gauge"><canvas id="c-gauge"></canvas><div class="c"><b>{{ pct(an.hit_h1_pct, sign=False, nd=1) if an.hit_h1_pct is not none else '-' }}</b></div></div>
+      <div class="foot"><span class="tag"><b>{{ an.hit_h1 }}</b> sinyal langsung kena target</span></div>
+      {% if an.hit_stats.n %}
+      <details class="hitd">
+        <summary>{{ icon('chart-column') }} Lihat sebaran hari kena target</summary>
+        <div class="hitd-in">
+          <div class="hitd-facts">
+            <span>Rata-rata <b>H{{ ('%g' % an.hit_stats.avg).replace('.', ',') }}</b></span>
+            <span>Median <b>H{{ ('%g' % an.hit_stats.median).replace('.', ',') }}</b></span>
+            <span>Sampai H3 <b>{{ pct(an.hit_stats.h3_pct, sign=False, nd=0) }}</b></span>
+          </div>
+          {% set mx = (an.hit_days|map(attribute='n')|max) or 1 %}
+          {% for d in an.hit_days %}
+          <div class="hitd-row"><span class="num">{{ d.label }}</span>
+            <span class="hitd-bar"><i style="width:{{ (d.n / mx * 100)|round(1) }}%"></i></span>
+            <b class="num">{{ d.n }}</b><span class="faint num">{{ pct(d.pct, sign=False, nd=0) }}</span></div>
+          {% endfor %}
+          <p class="faint" style="font-size:12px;margin:6px 0 0">Dari {{ an.hit_stats.n }} sinyal yang kena target. H1 = hari alert.</p>
+        </div>
+      </details>{% endif %}</div>
+    <div class="an"><h3>Win rate per jam</h3><p class="desc">Hijau di atas 70%, kuning 50-70%, merah di bawah 50%</p>
+      <div class="hours">{% for h in an.hour_winrate %}
+        <div><span class="num" style="font-size:16px">{{ h.jam }}</span>
+          <div class="meter"><i style="width:{{ h.pct or 0 }}%;background:{{ 'var(--up)' if (h.pct or 0) >= 70 else 'var(--amber)' if (h.pct or 0) >= 50 else 'var(--down)' }}"></i></div>
+          <b class="num" style="text-align:right;font-size:16px">{{ (h.pct ~ '%') if h.pct is not none else '-' }}</b>
+          <span class="faint num" style="text-align:right">{{ h.win }}/{{ h.total }}</span></div>{% endfor %}</div></div>
+    <div class="an"><h3>Muncul berulang di hari yang sama</h3><p class="desc">Emiten yang keluar alert lebih dari sekali dalam satu hari</p>
+      <div class="repeat">{% for r in an.repeats %}
+        <a href="{{ qs(f, stock=r.stock) }}#tabel"><span><span class="code">{{ r.stock }}</span><span class="faint" style="font-size:12px">{{ r.date.strftime('%d/%m') }}, jam {{ r.times|join(', ') }}</span></span>
+          <span class="st TRACKING" style="padding:2px 8px">{{ r.n }}x</span></a>
+      {% else %}<span class="faint">Belum ada emiten berulang.</span>{% endfor %}</div></div>
+    <div class="an"><h3>Alert per hari</h3><p class="desc">Senin sampai Jumat</p>
+      <div class="chart"><canvas id="c-day"></canvas></div>
+      <div class="foot">{% if an.top_day %}<span class="tag">Paling banyak hari <b>{{ an.top_day }}</b></span>{% endif %}</div></div>
+    <div class="an"><h3>Win dan lose per hari</h3><p class="desc">Sinyal yang sudah selesai dipantau</p>
+      <div class="chart"><canvas id="c-wl"></canvas></div>
+      <div class="foot"><span class="st WIN">Win</span><span class="st LOSE">Lose</span></div></div>
+  </div>
+</section>
+
+{% if not filtered %}{{ tabel_html }}{% endif %}
 {% endblock %}
 
 {% block scripts %}
