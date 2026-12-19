@@ -111,6 +111,7 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
   win rate + target per jenis sinyal, (daftar emiten kalau ada filter), analisa, (daftar emiten tanpa filter).
   Ketuk jenis sinyal = daftar emiten (15 teratas) **langsung terbuka di bawah baris itu** seperti accordion,
   halaman berhenti di baris yang diketuk; ketuk lagi untuk menutup. "Lihat semua N emiten" ke tabel lengkap.
+- Kartu win rate punya judul sesuai filter ("Win rate ARB HUNTER 1", "Win rate ARB HUNTER", "Semua jenis sinyal") + tombol kembali ke semua.
 
 - Laporan PDF: tambah **Semua waktu** (dari alert pertama sampai hari ini) di bawah bulanan,
   URL `/laporan/<channel>/semua/all.pdf`. Grafik otomatis per minggu kalau rentangnya lebih dari 45 hari bursa.

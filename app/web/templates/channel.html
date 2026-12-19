@@ -141,6 +141,9 @@
 
 <section class="board">
   <div class="glass score">
+    {% set lbl = (f.signal[4:] if f.signal.startswith('fam:') else f.signal) or (f.stock and ('Emiten ' ~ f.stock)) or 'Semua jenis sinyal' %}
+    <div class="score-hd"><span>Win rate</span><b>{{ lbl }}</b>
+      {% if f.signal or f.stock %}<a href="?">{{ icon('x') }} semua</a>{% endif %}</div>
     {% set wr = sm.win_rate or 0 %}{% set C = 402.1 %}
     <div class="ring">
       <svg viewBox="0 0 150 150" aria-hidden="true">
