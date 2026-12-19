@@ -49,6 +49,8 @@ class YahooSource:
 
     def intraday(self, stock: str, day: date) -> list[Bar]:
         import yfinance as yf
+        if day.weekday() >= 5:            # Sabtu/Minggu tidak ada perdagangan, jangan minta ke Yahoo
+            return []
         age = (datetime.now(WIB).date() - day).days
         interval = "1m" if age < 7 else "5m" if age < 58 else None
         if interval is None:
