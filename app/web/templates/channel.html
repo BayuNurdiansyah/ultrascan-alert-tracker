@@ -11,6 +11,7 @@
 </svg>{% else %}<span class="faint" style="font-size:12px;display:block">{{ 'Baru hari pertama' if r.days else 'Menunggu harga' }}</span>{% endif %}{% endmacro %}
 
 {% block main %}
+{{ ui.membership_banner() }}
 {% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
   'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
   <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>
@@ -40,19 +41,25 @@
     </div>
   </div>
 
-  <div class="glass feed">
-    <div class="hd"><h2>Alert terbaru</h2><span class="grow" style="flex:1"></span>
-      <a class="btn ghost sm" href="#tabel">Semua sinyal</a></div>
-    {% if latest %}
-    <div class="feed-row">
-      {% for r in latest %}{% set t = local(r.alert_time) %}
-      <a class="alert-card {{ 'fresh' if (now - t).total_seconds() < 3600 else '' }}" href="/sinyal/{{ r.id }}">
-        <div class="meta"><span style="white-space:nowrap">{{ t.strftime('%d/%m %H:%M') }}</span><span class="st {{ r.status }}">{{ status_text(r) }}</span></div>
-        <div class="code">{{ r.stock }}</div>
-        <div class="meta"><span>{{ r.signal_name }}{% if r.signal_family == 'BOW' %} · Buy {{ r.level }}{% endif %}</span><span class="price">{{ rp(r.entry_price) }}</span></div>
-        {{ spark(r, 160, 30) }}
-        <div class="meta"><span>Max gain</span><b class="num {{ 'up' if (r.max_gain_pct or 0) > 0 else 'muted' }}" style="font-size:18px">{{ pct(r.max_gain_pct) }}</b></div>
-      </a>
+  <div class="glass fams">
+    <div class="hd"><h2>Target tercapai per jenis sinyal</h2><span class="grow" style="flex:1"></span>
+      <span class="faint" style="font-size:12px">ketuk untuk lihat emiten</span></div>
+    {% if an_all.families %}
+    <div class="fam-list">
+      {% for fm in an_all.families %}
+      <div class="fam {{ 'on' if f.signal == 'fam:' ~ fm.name or f.signal in fm.signals|map(attribute='name')|list }}">
+        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}#tabel">
+          <span class="fam-n">{{ fm.name }}</span>
+          <span class="fam-c"><b class="up num">{{ fm.win }}</b><span class="faint">/{{ fm.total }}</span></span>
+          <span class="fam-w">{{ pct(fm.winrate, sign=False, nd=1) if fm.winrate is not none else '-' }}</span>
+        </a>
+        {% if fm.signals|length > 1 or fm.signals[0].name != fm.name %}
+        <div class="fam-sigs">{% for g in fm.signals %}
+          <a href="{{ qs(f, signal=g.name, page=1) }}#tabel" class="{{ 'on' if f.signal == g.name }}">
+            <span>{{ g.name }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
+            <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span></a>
+        {% endfor %}</div>{% endif %}
+      </div>
       {% endfor %}
     </div>
     {% else %}<div class="empty">Belum ada alert di channel ini.</div>{% endif %}
@@ -78,7 +85,25 @@
       <div class="foot">{% for h, n in an.top_hours %}<span class="tag"><b>{{ h }}</b> {{ n }} alert</span>{% else %}Belum ada data{% endfor %}</div></div>
     <div class="an"><h3>Kena target di hari alert</h3><p class="desc">Sinyal yang sudah menyentuh target sebelum bursa tutup hari itu</p>
       <div class="gauge"><canvas id="c-gauge"></canvas><div class="c"><b>{{ pct(an.hit_h1_pct, sign=False, nd=1) if an.hit_h1_pct is not none else '-' }}</b></div></div>
-      <div class="foot"><span class="tag"><b>{{ an.hit_h1 }}</b> sinyal langsung kena target</span></div></div>
+      <div class="foot"><span class="tag"><b>{{ an.hit_h1 }}</b> sinyal langsung kena target</span></div>
+      {% if an.hit_stats.n %}
+      <details class="hitd">
+        <summary>{{ icon('chart-column') }} Lihat sebaran hari kena target</summary>
+        <div class="hitd-in">
+          <div class="hitd-facts">
+            <span>Rata-rata <b>H{{ ('%g' % an.hit_stats.avg).replace('.', ',') }}</b></span>
+            <span>Median <b>H{{ ('%g' % an.hit_stats.median).replace('.', ',') }}</b></span>
+            <span>Sampai H3 <b>{{ pct(an.hit_stats.h3_pct, sign=False, nd=0) }}</b></span>
+          </div>
+          {% set mx = (an.hit_days|map(attribute='n')|max) or 1 %}
+          {% for d in an.hit_days %}
+          <div class="hitd-row"><span class="num">{{ d.label }}</span>
+            <span class="hitd-bar"><i style="width:{{ (d.n / mx * 100)|round(1) }}%"></i></span>
+            <b class="num">{{ d.n }}</b><span class="faint num">{{ pct(d.pct, sign=False, nd=0) }}</span></div>
+          {% endfor %}
+          <p class="faint" style="font-size:12px;margin:6px 0 0">Dari {{ an.hit_stats.n }} sinyal yang kena target. H1 = hari alert.</p>
+        </div>
+      </details>{% endif %}</div>
     <div class="an"><h3>Win rate per jam</h3><p class="desc">Hijau di atas 70%, kuning 50-70%, merah di bawah 50%</p>
       <div class="hours">{% for h in an.hour_winrate %}
         <div><span class="num" style="font-size:16px">{{ h.jam }}</span>
@@ -97,15 +122,6 @@
       <div class="chart"><canvas id="c-wl"></canvas></div>
       <div class="foot"><span class="st WIN">Win</span><span class="st LOSE">Lose</span></div></div>
   </div>
-  <div class="bd" style="padding-top:0">
-    <h3 style="margin:0 0 10px;font:700 19px var(--display)">Performa per jenis sinyal</h3>
-    <div class="sig-grid">{% for g in an.per_signal %}
-      <a class="sig" href="{{ qs(f, signal=g.name) }}#tabel">
-        <span class="n">{{ g.name }}</span><span class="w {{ 'up' if (g.winrate or 0) >= 70 else 'down' if g.winrate is not none and g.winrate < 50 else '' }}">{{ pct(g.winrate, sign=False, nd=1) if g.winrate is not none else '-' }}</span>
-        <small>{{ g.total }} alert · rata-rata {{ pct(g.avg_gain) }}</small><small style="text-align:right">{{ g.win }}W {{ g.lose }}L</small>
-        <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span>
-      </a>{% endfor %}</div>
-  </div>
 </section>
 
 <section class="glass section" id="tabel">
@@ -119,24 +135,35 @@
       {% for v, l in [('','Semua status'),('WIN','Win'),('TRACKING','Tracking'),('LOSE','Lose'),('WAITING_ENTRY','Tunggu entry')] %}
       <a href="{{ qs(f, status=v) }}#tabel" class="c-{{ v }} {{ 'on' if f.status == v else '' }}">{{ l }}</a>{% endfor %}
     </div>
-    <details class="more-filters" {{ 'open' if f.stock or f.signal or f.start or f.sort != 'waktu' }}>
-    <summary>{{ icon('filter') }} Filter dan urutan</summary>
-    <div class="fields">
-      <input type="hidden" name="period" value="{{ 'custom' if f.start else f.period }}">
-      <input type="hidden" name="status" value="{{ f.status }}">
-      <label class="f">Dari tanggal<input type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.period.value='custom'"></label>
-      <label class="f">Sampai tanggal<input type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.period.value='custom'"></label>
-      <label class="f">Kode emiten<input name="stock" value="{{ f.stock }}" placeholder="BREN" autocapitalize="characters" maxlength="4"></label>
-      <label class="f">Jenis sinyal<select name="signal"><option value="">Semua jenis</option>
-        {% for n in signal_names %}<option {{ 'selected' if f.signal == n else '' }}>{{ n }}</option>{% endfor %}</select></label>
-      <label class="f">Urutkan<select name="sort" onchange="this.form.order.value='desc'">
+    <input type="hidden" name="period" value="{{ 'custom' if f.start else f.period }}">
+    <input type="hidden" name="status" value="{{ f.status }}">
+    <input type="hidden" name="order" value="{{ f.order }}">
+    <div class="search-row">
+      <label class="f sr-stock">{{ icon('search') }}<input name="stock" value="{{ f.stock }}" placeholder="Cari kode emiten" autocapitalize="characters" maxlength="4" aria-label="Kode emiten"></label>
+      <label class="f"><select name="signal" aria-label="Jenis sinyal"><option value="">Semua jenis sinyal</option>
+        {% for fm in an_all.families %}<optgroup label="{{ fm.name }}">
+          <option value="fam:{{ fm.name }}" {{ 'selected' if f.signal == 'fam:' ~ fm.name }}>Semua {{ fm.name }}</option>
+          {% for g in fm.signals %}{% if g.name != fm.name %}<option {{ 'selected' if f.signal == g.name }}>{{ g.name }}</option>{% endif %}{% endfor %}
+        </optgroup>{% endfor %}</select></label>
+      <label class="f"><select name="sort" aria-label="Urutkan" onchange="this.form.order.value='desc'">
         <option value="waktu" {{ 'selected' if f.sort=='waktu' }}>Alert terbaru</option>
-        <option value="floating" {{ 'selected' if f.sort=='floating' }}>Floating profit tertinggi</option>
-        <option value="gain" {{ 'selected' if f.sort=='gain' }}>Max gain tertinggi</option></select>
-        <input type="hidden" name="order" value="{{ f.order }}"></label>
-      <button class="btn" type="submit">{{ icon('filter') }} Terapkan</button>
+        <option value="gain" {{ 'selected' if f.sort=='gain' }}>Kenaikan terbesar</option>
+        <option value="floating" {{ 'selected' if f.sort=='floating' }}>Floating profit tertinggi</option></select></label>
+      <button class="btn" type="submit">{{ icon('search') }} Cari</button>
     </div>
+    <details class="more-filters" {{ 'open' if f.start }}>
+      <summary>{{ icon('calendar') }} Rentang tanggal</summary>
+      <div class="fields">
+        <label class="f">Dari tanggal<input type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.period.value='custom'"></label>
+        <label class="f">Sampai tanggal<input type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.period.value='custom'"></label>
+        <button class="btn ghost" type="submit">Terapkan</button>
+      </div>
     </details>
+    {% if f.stock or f.signal or f.start %}<div class="active-f">
+      {% if f.signal %}<a href="{{ qs(f, signal='', page=1) }}#tabel">{{ f.signal[4:] if f.signal.startswith('fam:') else f.signal }} {{ icon('x') }}</a>{% endif %}
+      {% if f.stock %}<a href="{{ qs(f, stock='', page=1) }}#tabel">{{ f.stock }} {{ icon('x') }}</a>{% endif %}
+      {% if f.start %}<a href="{{ qs(f, start=None, end=None, period='semua', page=1) }}#tabel">{{ f.start.strftime('%d/%m') }} - {{ f.end.strftime('%d/%m') if f.end else 'sekarang' }} {{ icon('x') }}</a>{% endif %}
+      <a href="/channel/{{ ch.slug }}#tabel" class="clr">Hapus semua</a></div>{% endif %}
   </form>
 
   {% if rows %}

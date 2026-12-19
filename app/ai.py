@@ -199,7 +199,7 @@ SYSTEM = (
 
 
 def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, levels: list[Signal],
-                 pola: dict | None = None) -> str:
+                 pola: dict | None = None, basis: str = "saat alert", now: datetime | None = None) -> str:
     t = _wib(sig.alert_time)
     data = {
         "saham": sig.stock, "jenis_sinyal": sig.signal_name, "jam_alert_wib": t.strftime("%d/%m/%Y %H:%M"),
@@ -214,9 +214,18 @@ def build_prompt(sig: Signal, prof: SignalProfile, snap: Snapshot, stats: dict, 
         "stop_loss_pct": snap.sl_saran and round((snap.sl_saran / levels[0].entry_price - 1) * 100, 2),
         "statistik_historis": stats,
         "pola_backtest": pola,
+        "basis_indikator": basis,
     }
+    if basis == "kondisi terkini":
+        data["posisi_sekarang"] = {"status": sig.status, "hari_ke": (sig.days_tracked or 0) + 1,
+                                   "harga_terakhir": sig.last_price, "floating_pct": sig.floating_pct,
+                                   "max_gain_pct": sig.max_gain_pct, "turun_terdalam_pct": sig.max_drawdown_pct,
+                                   "tanggal_analisa": (now or datetime.now(WIB)).strftime("%d/%m/%Y")}
+    extra = ("Alert ini sudah lama dan target belum tersentuh. Indikator memakai candle harian TERKINI. "
+             "Fokus pada keputusan sekarang untuk yang masih memegang: hold, tunggu di level tertentu, atau cut "
+             "di stop loss. Baris Entry ganti jadi 'Posisi:'.\n") if basis == "kondisi terkini" else ""
     return (
-        f"Juknis jenis sinyal ini: {prof.notes or '-'}\n"
+        extra + f"Juknis jenis sinyal ini: {prof.notes or '-'}\n"
         f"Data (dihitung sistem, pasti benar):\n{json.dumps(data, ensure_ascii=False)}\n\n"
         "Persentase sudah dihitung (target_pct, stop_loss_pct); jangan hitung ulang.\n"
         "Tulis analisa maksimal 150 kata dengan baris berikut, masing-masing 1-2 kalimat:\n"
@@ -290,13 +299,18 @@ def pattern_for(s: Session, sig: Signal, daily_fn) -> dict | None:
     return {"kondisi": {k: f.get(k) for k in ("ma20", "tren", "mfi", "macd", "vol")}, **m}
 
 
-def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_ai, daily_fn=None) -> str:
+def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_ai, daily_fn=None,
+                  now_fn=lambda: datetime.now(WIB)) -> str:
     """Analisa satu alert. BOW (3 level) dianalisa sekali dan hasilnya dipakai untuk semua level."""
     levels = sorted(s.scalars(select(Signal).where(Signal.group_key == sig.group_key)), key=lambda r: r.level)
     first = levels[0]
     prof = profile_for(s, first.signal_family, first.signal_name)
     tf = prof.timeframe if prof.timeframe in INTERVAL_MINUTES else "1d"
     cutoff = _wib(first.alert_time)
+    basis = "saat alert"
+    if now_fn() - cutoff > PENDING_WINDOW:
+        # Alert lama yang masih dipantau: analisa kondisi terkini di candle harian, untuk bantu keputusan hold/cut
+        tf, cutoff, basis = "1d", now_fn(), "kondisi terkini"
     candles = candles_fn(first.stock, tf, cutoff)
     if len(candles) < 2:
         raise DataKurang(f"data candle {tf} {first.stock} belum tersedia")
@@ -308,13 +322,13 @@ def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_
     pola = pattern_for(s, first, daily_fn)
     source = "ai"
     try:
-        text = ai_fn(SYSTEM, build_prompt(first, prof, snap, stats, levels, pola)).replace("**", "").replace("*", "").strip()
+        text = ai_fn(SYSTEM, build_prompt(first, prof, snap, stats, levels, pola, basis, now_fn())).replace("**", "").replace("*", "").strip()
         if not text:
             raise RuntimeError("jawaban kosong")
     except Exception as e:                       # AI gagal: tetap simpan teks berbasis aturan
         log.warning("AI gagal untuk %s %s: %s", first.stock, first.signal_name, e)
         text, source = rule_text(snap, first, prof, stats, pola), "aturan"
-    data = json.dumps({"sumber": source, "indikator": snap.to_dict(), "statistik": stats, "pola": pola},
+    data = json.dumps({"sumber": source, "indikator": snap.to_dict(), "statistik": stats, "pola": pola, "basis": basis},
                       ensure_ascii=False)
     now = datetime.now(WIB)
     for r in levels:
@@ -324,11 +338,13 @@ def analyze_group(s: Session, sig: Signal, candles_fn=fetch_candles, ai_fn=call_
 
 
 def pending(s: Session, now: datetime | None = None) -> list[Signal]:
+    """Alert baru (3 hari terakhir), ditambah alert lama yang masih tracking (posisi masih terbuka)."""
+    from sqlalchemy import and_, or_
     now = now or datetime.now(WIB)
-    rows = s.scalars(select(Signal).where(Signal.ai_at.is_(None), Signal.level == 1,
-                                          Signal.source != "migrasi",
-                                          Signal.alert_time >= now - PENDING_WINDOW,
-                                          Signal.alert_time <= now - YAHOO_DELAY).order_by(Signal.alert_time))
+    rows = s.scalars(select(Signal).where(
+        Signal.ai_at.is_(None), Signal.level == 1, Signal.alert_time <= now - YAHOO_DELAY,
+        or_(and_(Signal.source != "migrasi", Signal.alert_time >= now - PENDING_WINDOW),
+            Signal.status == "TRACKING")).order_by(Signal.alert_time.desc()))
     return list(rows)[:30]
 
 

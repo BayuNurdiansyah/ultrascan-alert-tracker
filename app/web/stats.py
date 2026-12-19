@@ -57,7 +57,9 @@ def query_signals(s: Session, channel: Channel, f: Filter, visible_before: datet
         q = q.where(Signal.status == f.status)
     if f.stock:
         q = q.where(Signal.stock == f.stock.upper().strip())
-    if f.signal:
+    if f.signal.startswith("fam:"):
+        q = q.where(Signal.signal_family == f.signal[4:])
+    elif f.signal:
         q = q.where(Signal.signal_name == f.signal)
     rows = list(s.scalars(q))
     start, end = f.range(today or datetime.now(WIB).date())
@@ -135,6 +137,9 @@ class Analysis:
     day_win: list[int]
     day_lose: list[int]
     per_signal: list[dict]
+    hit_days: list[dict]          # sebaran hari kena target: [{"h": 1, "n": 40, "pct": 50.0}, ...]
+    hit_stats: dict               # rata-rata, median, persen H1, persen sampai H3
+    families: list[dict]          # per keluarga sinyal, berisi per jenis
 
 
 def analysis(rows: list[Signal]) -> Analysis:
@@ -180,6 +185,39 @@ def analysis(rows: list[Signal]) -> Analysis:
                           "avg_gain": round(sum(v["gains"]) / len(v["gains"]), 2) if v["gains"] else None}
                          for k, v in sig.items()), key=lambda x: -x["total"])
 
+    # sebaran hari kena target (H1 = hari alert)
+    tp_days = [r.tp_hit_day + 1 for r in rows if r.status == "WIN" and r.tp_hit_day is not None]
+    dist: dict[int, int] = {}
+    for d in tp_days:
+        k = d if d <= 10 else 11                      # 11 = H11 ke atas
+        dist[k] = dist.get(k, 0) + 1
+    hit_days = [{"h": k, "label": f"H{k}" if k <= 10 else "H11+", "n": dist.get(k, 0),
+                 "pct": round(dist.get(k, 0) / len(tp_days) * 100, 1) if tp_days else 0}
+                for k in range(1, 12)]
+    srt = sorted(tp_days)
+    hit_stats = {"n": len(tp_days),
+                 "avg": round(sum(tp_days) / len(tp_days), 1) if tp_days else None,
+                 "median": (srt[len(srt) // 2] if len(srt) % 2 else (srt[len(srt) // 2 - 1] + srt[len(srt) // 2]) / 2) if srt else None,
+                 "h1_pct": round(sum(1 for d in tp_days if d == 1) / len(tp_days) * 100, 1) if tp_days else None,
+                 "h3_pct": round(sum(1 for d in tp_days if d <= 3) / len(tp_days) * 100, 1) if tp_days else None}
+
+    # ringkasan per keluarga -> per jenis sinyal
+    fam: dict[str, dict] = {}
+    fam_of = {r.signal_name: r.signal_family for r in rows}
+    for g in per_signal:
+        f_name = fam_of.get(g["name"], g["name"])
+        x = fam.setdefault(f_name, {"name": f_name, "total": 0, "win": 0, "lose": 0, "signals": []})
+        x["total"] += g["total"]
+        x["win"] += g["win"]
+        x["lose"] += g["lose"]
+        x["signals"].append(g)
+    families = []
+    for x in fam.values():
+        x["winrate"] = round(x["win"] / (x["win"] + x["lose"]) * 100, 1) if x["win"] + x["lose"] else None
+        x["signals"].sort(key=lambda g: [int(t) if t.isdigit() else t for t in g["name"].split()])
+        families.append(x)
+    families.sort(key=lambda x: -x["total"])
+
     return Analysis(per_hour, ranked, hit, round(hit / len(counted) * 100, 1) if counted else None, hour_wr,
                     repeats[:30], per_day, HARI[per_day.index(max(per_day))] if any(per_day) else None,
-                    day_win, day_lose, per_signal)
+                    day_win, day_lose, per_signal, hit_days, hit_stats, families)

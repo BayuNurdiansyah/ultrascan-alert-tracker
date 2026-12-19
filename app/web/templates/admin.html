@@ -48,6 +48,18 @@
         <button class="btn ghost sm">{{ icon('refresh-cw') }} Ganti password sekarang</button></form>
     </div></section>
 
+  <section class="glass" id="membership"><div class="hd">{{ icon('users') }}<h2>Info membership</h2></div>
+    <div class="bd">
+      <form method="post" action="/admin/membership" class="form-grid">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="f full">Judul<input name="judul" value="{{ mship.judul }}" maxlength="80"></label>
+        <label class="f">Kode komunitas<input name="kode" value="{{ mship.kode }}" maxlength="30"></label>
+        <label class="f">Link<input name="url" value="{{ mship.url }}" maxlength="200"></label>
+        <div class="full actions"><button class="btn sm">{{ icon('save') }} Simpan</button></div>
+      </form>
+      <p class="faint" style="font-size:12px;margin:8px 0 0">Tampil di atas halaman alert dan di setiap fitur yang terkunci untuk pengunjung umum.</p>
+    </div></section>
+
   <section class="glass" id="channel"><div class="hd">{{ icon('radio') }}<h2>Channel</h2></div>
     <div class="bd" style="display:grid;gap:12px">
       {% for c in all_channels %}

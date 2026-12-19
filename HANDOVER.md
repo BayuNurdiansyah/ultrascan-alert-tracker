@@ -1,7 +1,7 @@
 # Handover Ultrascan Alert Tracker (S0726-007)
 
 Catatan lengkap untuk melanjutkan proyek di sesi baru. Baca ini dulu sebelum mengubah apa pun.
-Terakhir diperbarui: 19 Des 2026.
+Terakhir diperbarui: 19 Des 2026 (revisi client batch 1).
 
 ## 1. Proyek
 
@@ -81,6 +81,23 @@ Terakhir diperbarui: 19 Des 2026.
 
 Adaptasi dari web lama (alert.primestockmarket.com): grid H1-H30 dengan harga, histori OHLCV, CSV per sinyal,
 tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat: akun per member, dashboard gabungan.
+
+### Revisi client 19 Des (batch 1, sudah dikerjakan)
+
+1. Logo di header HP diperkecil.
+2+7. Di bawah win rate: **Target tercapai per jenis sinyal** (per keluarga ARB HUNTER/SCALP/... lalu per jenis,
+   win/total). Ketuk = daftar emiten jenis itu (filter `signal=NAMA` atau `signal=fam:KELUARGA`). Blok performa
+   per jenis di bawah dihapus (sudah naik).
+3. AI ada di halaman tiap emiten. Di HP ada tombol lompat **Tracking H1-H30 / Analisa AI**. Fitur member yang
+   dibuka pengunjung umum (AI, Backtest, Laporan, Video) menampilkan kotak **Khusus membership** + tombol join.
+4. Banner **Membership** (Join External Community Stockbit, kode S84618, https://stockbit.com/community/S84618)
+   di atas halaman alert dan manual. Bisa diubah admin di Kelola > Info membership (tabel settings, key `membership`).
+5. Feed "Alert terbaru" dihapus.
+6. Kartu "Kena target di hari alert" punya tombol **Lihat sebaran hari kena target** (H1..H10, H11+, rata-rata, median, persen sampai H3).
+8. Backtest: tiap jenis punya link **lihat emiten**. Alert lama yang **masih TRACKING** ikut dianalisa AI dengan
+   candle harian terkini (basis "kondisi terkini", fokus keputusan hold/cut); yang sudah WIN/LOSE tidak.
+9. Kotak cari selalu tampil: kode emiten, jenis sinyal (dikelompokkan per keluarga + "Semua ARB HUNTER" dll),
+   urutkan (terbaru / kenaikan terbesar / floating), rentang tanggal, chip filter aktif + hapus.
 
 ## 5. Server trial (VPS Bayu, aaPanel Biznet)
 

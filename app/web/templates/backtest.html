@@ -13,6 +13,7 @@
 {% else %}
 <section class="glass"><div class="hd">{{ icon('target') }}<h2>{{ jenis or 'Semua jenis sinyal' }}</h2></div>
   <div class="bd">
+    {% if jenis %}<a class="btn ghost sm" style="margin-bottom:12px" href="/channel/{{ slug_of.get(jenis, 'bot-1') }}?signal={{ jenis|urlencode }}#tabel">{{ icon('list') }} Lihat semua emiten {{ jenis }}</a>{% endif %}
     <form class="bt-filter" method="get">
       <label class="f">Jenis sinyal<select name="jenis" onchange="this.form.submit()"><option value="">Semua</option>
         {% for n in names %}<option {{ 'selected' if n == jenis }}>{{ n }}</option>{% endfor %}</select></label>
@@ -44,7 +45,7 @@
     <thead><tr><th>Jenis</th><th class="r">Alert</th><th>Rebound</th><th class="r">Median hari</th><th class="r opt">H1</th><th class="r">Hold 3 hari+</th><th class="r">Turun sebelum naik</th></tr></thead>
     <tbody>{% for r in per %}
       <tr class="link {{ '' if r.cukup else 'thin' }}" onclick="location='/backtest?jenis={{ r.nama|urlencode }}&dim={{ dim }}'">
-        <td><b>{{ r.nama }}</b></td><td class="r num">{{ r.n }}</td>
+        <td><b>{{ r.nama }}</b><a class="bt-emiten" href="/channel/{{ slug_of.get(r.nama, 'bot-1') }}?signal={{ r.nama|urlencode }}#tabel" onclick="event.stopPropagation()">lihat emiten {{ icon('chevron-right') }}</a></td><td class="r num">{{ r.n }}</td>
         <td><div class="wr"><i style="width:{{ r.winrate or 0 }}%"></i></div><span class="num">{{ num(r.winrate, '%', 1) }}</span></td>
         <td class="r num">{{ hari(r.hari_median) }}</td><td class="r num opt">{{ num(r.h1_pct) }}</td><td class="r num">{{ num(r.hold_pct) }}</td>
         <td class="r num down">{{ num(r.dd_median, '%', 1) }}</td></tr>

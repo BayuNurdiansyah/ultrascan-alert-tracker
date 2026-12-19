@@ -21,8 +21,8 @@
     <a href="/screener" class="{{ 'on' if path.startswith('/screener') else '' }}">{{ icon('filter') }} Screener saham</a>
     <a href="/video" class="{{ 'on' if path.startswith('/video') else '' }}">{{ icon('play-circle') }} Video member</a>
     {% if not in_app %}<a href="/aplikasi" class="{{ 'on' if path.startswith('/aplikasi') else '' }}">{{ icon('download') }} Aplikasi Android</a>{% endif %}
-    {% if role != 'umum' %}<a href="/backtest" class="{{ 'on' if path.startswith('/backtest') else '' }}">{{ icon('activity') }} Backtest pola</a>{% endif %}
-    {% if role != 'umum' %}<a href="/laporan" class="{{ 'on' if path.startswith('/laporan') else '' }}">{{ icon('download') }} Laporan PDF</a>{% endif %}
+    <a href="/backtest" class="{{ 'on' if path.startswith('/backtest') else '' }}">{{ icon('activity') }} Backtest pola{% if role == 'umum' %} <span class="nav-lock">{{ icon('lock') }}</span>{% endif %}</a>
+    <a href="/laporan" class="{{ 'on' if path.startswith('/laporan') else '' }}">{{ icon('download') }} Laporan PDF{% if role == 'umum' %} <span class="nav-lock">{{ icon('lock') }}</span>{% endif %}</a>
     {% if role == 'admin' %}
     <div class="group">Admin</div>
     <a href="/admin" class="{{ 'on' if path.startswith('/admin') else '' }}">{{ icon('settings') }} Kelola sistem</a>
@@ -60,10 +60,8 @@
 </nav>
 <div id="more-sheet" class="more-sheet" hidden onclick="if(event.target===this)this.hidden=true">
   <div class="more-panel">
-    {% if role != 'umum' %}
-    <a href="/backtest">{{ icon('activity') }} Backtest pola</a>
-    <a href="/laporan">{{ icon('download') }} Laporan PDF</a>
-    {% endif %}
+    <a href="/backtest">{{ icon('activity') }} Backtest pola{% if role == 'umum' %} <span class="nav-lock">{{ icon('lock') }}</span>{% endif %}</a>
+    <a href="/laporan">{{ icon('download') }} Laporan PDF{% if role == 'umum' %} <span class="nav-lock">{{ icon('lock') }}</span>{% endif %}</a>
     {% if role == 'admin' %}<a href="/admin">{{ icon('settings') }} Kelola sistem</a>{% endif %}
     <a href="{{ '/channel/bot-1' if not ch else path }}#analisa">{{ icon('chart-column') }} Analisa alert</a>
     {% if not in_app %}<a href="/aplikasi">{{ icon('download') }} Aplikasi Android</a>{% endif %}

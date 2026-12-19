@@ -119,7 +119,7 @@ def test_analisa_ai_tampil_untuk_member_terkunci_untuk_umum(monkeypatch):
     assert "RAHASIA" in html and "Golden cross" in html and "2,4x" in html and "MA20" in html
     assert "datasaham" not in html and "Analisa ulang" not in html
     html = _with_ai(monkeypatch, "umum").get("/sinyal/1").text
-    assert "RAHASIA" not in html and "Golden cross" not in html and "khusus member" in html
+    assert "RAHASIA" not in html and "Golden cross" not in html and "Khusus membership" in html and "S84618" in html
     html = _with_ai(monkeypatch, "admin").get("/sinyal/1").text
     assert "Analisa ulang" in html and "datasaham" in html
 
@@ -147,7 +147,7 @@ def test_video_hanya_diputar_member(monkeypatch):
     assert bad.status_code == 400
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
     html = c.get("/video").text
-    assert "Cara baca alert" not in html and "dQw4w9WgXcQ" not in html and "Video khusus member" in html
+    assert "Cara baca alert" not in html and "dQw4w9WgXcQ" not in html and "Khusus membership" in html
     assert c.post("/admin/video/1/hapus", data={"csrf": csrf}, follow_redirects=False).headers["location"].startswith("/login")
     monkeypatch.setattr(m, "role_of", lambda r: "member")
     html = c.get("/video?v=1").text
@@ -168,7 +168,9 @@ def test_laporan_pdf_member_saja(monkeypatch):
     import app.web.main as m
     monkeypatch.setattr(m, "role_of", lambda r: "umum")
     assert c.get("/laporan/bot-1/bulan/2026-12.pdf", follow_redirects=False).status_code == 303
-    assert "Laporan PDF" not in c.get("/channel/bot-1").text
+    gate = c.get("/laporan").text
+    assert "Khusus membership" in gate and "Mingguan" not in gate
+    assert "Khusus membership" in c.get("/backtest").text
 
 
 def test_screener_publik_dan_kelola_admin(monkeypatch):
@@ -236,3 +238,18 @@ def test_csv_per_sinyal_ikut_aturan_jeda(monkeypatch):
     assert c.get("/sinyal/2/csv").status_code == 404           # BARU masih dalam jeda 2 jam
     html = c.get("/sinyal/1").text
     assert "H1 sampai H30" in html and "Perbarui data" not in html and "12.345" in html
+
+
+def test_channel_ringkasan_jenis_banner_dan_cari_keluarga(monkeypatch):
+    c = _client(monkeypatch, "member")
+    html = c.get("/channel/bot-1").text
+    assert "Membership" in html and "S84618" in html and "Target tercapai per jenis sinyal" in html
+    assert "feed-row" not in html and "Cari kode emiten" in html
+    fam = c.get("/channel/bot-1?signal=fam:SCALP").text
+    assert "Hapus semua" in fam
+    import app.web.main as m
+    monkeypatch.setattr(m, "role_of", lambda r: "admin")
+    h = c.get("/admin").text
+    csrf = h.split('name="csrf" value="')[1].split('"')[0]
+    c.post("/admin/membership", data={"csrf": csrf, "judul": "Join X", "kode": "ABC123", "url": "https://contoh.id/k"})
+    assert "ABC123" in c.get("/channel/bot-1").text

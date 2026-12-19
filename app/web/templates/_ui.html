@@ -6,3 +6,26 @@
   {% if caller %}<div class="ph-side">{{ caller() }}</div>{% endif %}
 </header>
 {% endmacro %}
+
+{# Banner membership (Stockbit community) #}
+{% macro membership_banner() %}
+<a class="mship" href="{{ mship.url }}" target="_blank" rel="noopener">
+  <span class="mship-tag">Membership</span>
+  <span class="mship-tx"><b>{{ mship.judul }}</b><span>Kode <b class="num">{{ mship.kode }}</b> atau buka {{ mship.url.replace('https://', '') }}</span></span>
+  <span class="mship-go">Gabung {{ icon('chevron-right') }}</span>
+</a>
+{% endmacro %}
+
+{# Kotak terkunci untuk fitur khusus member #}
+{% macro locked(title='Khusus membership', text='Fitur ini hanya untuk member Ultrascan.') %}
+<div class="lockbox">
+  <span class="lb-ic">{{ icon('lock') }}</span>
+  <b>{{ title }}</b>
+  <p>{{ text }}</p>
+  <div class="lb-act">
+    <a class="btn sm" href="{{ mship.url }}" target="_blank" rel="noopener">{{ icon('users') }} Join membership</a>
+    <a class="btn ghost sm" href="/login?next={{ path }}">{{ icon('log-in') }} Sudah member? Masuk</a>
+  </div>
+  <small>{{ mship.judul }}, kode <b>{{ mship.kode }}</b></small>
+</div>
+{% endmacro %}

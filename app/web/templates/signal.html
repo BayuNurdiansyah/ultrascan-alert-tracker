@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
 {% block title %}{{ sig.stock }} {{ sig.signal_name }} · Ultrascan{% endblock %}
 {% block main %}
 {% set t = local(sig.alert_time) %}
@@ -29,7 +30,12 @@
   </div>
 </section>
 
-<div class="detail section">
+<nav class="sig-tabs">
+  <a href="#tracking">{{ icon('activity') }} Tracking H1-H{{ track_total }}</a>
+  <a href="#ai">{{ icon('sparkles') }} Analisa AI{% if role == 'umum' %} {{ icon('lock') }}{% endif %}</a>
+</nav>
+
+<div class="detail section" id="tracking">
   <div class="stack">
     <section class="glass"><div class="hd"><h2>Pergerakan setelah alert</h2></div>
       <div class="bd">{% if days %}<div style="position:relative;height:280px"><canvas id="c-move"></canvas></div>
@@ -85,7 +91,7 @@
 
   <div class="stack">
     <section class="glass" id="ai"><div class="hd">{{ icon('sparkles') }}<h2>Analisa AI</h2>
-      {% if ai %}<span class="faint" style="font-size:12px">TF {{ ai.indikator.timeframe }} saat alert</span>{% endif %}</div>
+      {% if ai %}<span class="faint" style="font-size:12px">TF {{ ai.indikator.timeframe }} {{ ai.basis or 'saat alert' }}</span>{% endif %}</div>
       <div class="bd">
         {% if role in ('admin', 'member') %}
           {% if ai %}{% set k = ai.indikator %}
@@ -123,7 +129,7 @@
           {% endif %}
           {% if sig.ai_analysis %}<div class="ai">{% for ln in sig.ai_analysis.split('\n') if ln.strip() %}{% set head, sep, rest = ln.partition(':') %}
             <p>{% if sep and head|length <= 12 %}<b>{{ head }}</b>{{ rest }}{% else %}{{ ln }}{% endif %}</p>{% endfor %}</div>
-          {% elif sig.source == 'migrasi' or local(sig.alert_time) < now - timedelta_days(3) %}<div class="lock"><span>Analisa AI dibuat untuk alert yang masuk sejak sistem baru aktif. Pola historis jenis sinyal ini bisa dilihat di halaman <a href="/backtest?jenis={{ sig.signal_name|urlencode }}" style="text-decoration:underline">Backtest pola</a>.</span></div>
+          {% elif sig.status != 'TRACKING' and (sig.source == 'migrasi' or local(sig.alert_time) < now - timedelta_days(3)) %}<div class="lock"><span>Analisa AI dibuat untuk alert yang masuk sejak sistem baru aktif. Pola historis jenis sinyal ini bisa dilihat di halaman <a href="/backtest?jenis={{ sig.signal_name|urlencode }}" style="text-decoration:underline">Backtest pola</a>.</span></div>
           {% else %}<div class="lock">Analisa disiapkan sekitar 20 menit setelah alert, menunggu data candle tersedia.</div>{% endif %}
           {% if role == 'admin' %}
           <form method="post" action="/admin/sinyal/{{ sig.id }}/ai" style="margin-top:12px">
@@ -132,8 +138,7 @@
             {% if ai and ai.sumber == 'aturan' %}<span class="faint" style="font-size:12px;margin-left:6px">dibuat berbasis aturan</span>{% endif %}
           </form>{% endif %}
         {% else %}
-          <div class="lock">Analisa AI (entry, target, stop loss, dan pola sinyal serupa) khusus member.
-            <a class="btn sm" href="/login?next={{ path }}">{{ icon('log-in') }} Masuk member</a></div>
+          {{ ui.locked('Khusus membership', 'Analisa AI tiap emiten: kondisi teknikal, entry, target, stop loss, dan pola sinyal serupa untuk bantu ambil keputusan.') }}
         {% endif %}
         <p class="faint" style="font-size:12px;margin:12px 0 0">Bid offer, running trade, dan bandarmology tetap dicek manual sebelum haka. Analisa ini bukan rekomendasi investasi.</p>
       </div></section>

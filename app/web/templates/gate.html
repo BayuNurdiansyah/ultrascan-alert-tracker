@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}{{ title }} · Ultrascan{% endblock %}
+{% block main %}
+{{ ui.head(ic, title, sub) }}
+<section class="glass">{{ ui.locked('Khusus membership', title ~ ' hanya bisa dibuka oleh member Ultrascan.') }}</section>
+{% endblock %}

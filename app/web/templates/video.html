@@ -7,12 +7,7 @@
 {% endcall %}
 
 {% if not member %}
-<section class="glass vid-gate">
-  <div class="vid-gate-in">{{ icon('lock') }}
-    <h2>Video khusus member</h2>
-    <p>Materi video hanya bisa ditonton oleh member Ultrascan. Masuk dengan akun member untuk membuka semua video.</p>
-    <a class="btn" href="/login?next=/video">{{ icon('log-in') }} Masuk member</a>
-  </div></section>
+<section class="glass">{{ ui.locked('Khusus membership', 'Materi video hanya bisa ditonton oleh member Ultrascan.') }}</section>
 {% elif not vids %}
 <section class="glass"><div class="bd"><div class="lock">Belum ada video.{% if role == 'admin' %} Tambahkan video pertama lewat formulir di bawah.{% endif %}</div></div></section>
 {% else %}

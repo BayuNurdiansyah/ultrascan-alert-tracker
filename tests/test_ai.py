@@ -142,7 +142,10 @@ def test_antrian_pending(s):
     sig = _signal(s, ALERT, t)[0]
     assert ai.pending(s, now=t + timedelta(minutes=10)) == []          # tunggu candle Yahoo
     assert ai.pending(s, now=t + timedelta(minutes=25)) == [sig]
-    assert ai.pending(s, now=t + timedelta(days=4)) == []              # terlalu lama, tidak dikejar
+    assert ai.pending(s, now=t + timedelta(days=4)) == [sig]           # lama tapi masih tracking: tetap dianalisa
+    sig.status = "WIN"
+    s.commit()
+    assert ai.pending(s, now=t + timedelta(days=4)) == []              # lama dan sudah selesai: tidak dikejar
     sig.source = "migrasi"
     s.commit()
     assert ai.pending(s, now=t + timedelta(minutes=25)) == []          # data lama tidak dianalisa
@@ -201,3 +204,20 @@ def test_pilih_model_gemini_flash_stabil_terbaru():
     ai._gemini_cache.clear()
     bad = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
     assert ai.resolve_gemini_model("k", bad) == "gemini-flash-latest"
+
+
+def test_alert_lama_masih_tracking_dianalisa_kondisi_terkini(s):
+    t = datetime(2026, 11, 20, 9, 46, 40, tzinfo=WIB)
+    sig = _signal(s, ALERT.replace("17/12/2026", "20/11/2026"), t)[0]
+    sig.source, sig.status = "migrasi", "TRACKING"
+    s.commit()
+    now = datetime(2026, 12, 19, 10, 0, tzinfo=WIB)
+    assert ai.pending(s, now=now) == [sig]
+    seen = {}
+    ai.analyze_group(s, sig, candles_fn=lambda st, tf, c: seen.update(tf=tf, c=c) or candles(list(range(140, 210)), minutes=1440),
+                     ai_fn=lambda a, p: seen.update(p=p) or "Posisi: hold", daily_fn=lambda *a: [], now_fn=lambda: now)
+    assert seen["tf"] == "1d" and seen["c"] == now and "kondisi terkini" in seen["p"] and "posisi_sekarang" in seen["p"]
+    assert json.loads(sig.ai_data)["basis"] == "kondisi terkini"
+    sig.status, sig.ai_at = "WIN", None
+    s.commit()
+    assert ai.pending(s, now=now) == []                   # sudah selesai, tidak perlu

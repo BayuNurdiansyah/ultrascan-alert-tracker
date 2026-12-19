@@ -137,9 +137,27 @@ def flash(request: Request, msg: str, kind: str = "ok") -> None:
     request.session["flash"] = {"msg": msg, "kind": kind}
 
 
+MEMBERSHIP_KEY = "membership"
+MEMBERSHIP_DEFAULT = {"judul": "Join External Community Stockbit", "kode": "S84618",
+                      "url": "https://stockbit.com/community/S84618"}
+
+
+def membership(s) -> dict:
+    from app.models import Setting
+    row = s.get(Setting, MEMBERSHIP_KEY)
+    data = dict(MEMBERSHIP_DEFAULT)
+    if row:
+        try:
+            data.update({k: v for k, v in json.loads(row.value).items() if k in data})
+        except ValueError:
+            pass
+    return data
+
+
 def render(request: Request, name: str, **ctx):
     with SessionLocal() as s:
         channels = list(s.scalars(select(Channel).where(Channel.mode == "track").order_by(Channel.id)))
+        ctx.setdefault("mship", membership(s))
     ctx.setdefault("ch", None)
     return tpl.TemplateResponse(request, name, dict(
         role=role_of(request), channels=channels, csrf=csrf_token(request),
@@ -218,7 +236,8 @@ def channel_page(request: Request, slug: str):
         rows = sort_rows(_rows(s, ch, f, role, now), f)
         sm = summary(rows, now.date())
         an = analysis(rows)
-        latest = sorted(all_rows, key=lambda r: (r.alert_time, -r.level), reverse=True)[:8]
+        an_all = an if rows == all_rows else analysis(all_rows)
+        latest = []
         pages = max(1, math.ceil(len(rows) / PAGE_SIZE))
         page = min(f.page, pages)
         page_rows = rows[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
@@ -232,7 +251,7 @@ def channel_page(request: Request, slug: str):
                       "winrate": sm.spark_winrate, "gain": sm.spark_gain},
         }
         return render(request, "channel.html", ch=ch, f=f, rows=page_rows, total_rows=len(rows), page=page,
-                      pages=pages, sm=sm, an=an, latest=latest, signal_names=sorted({r.signal_name for r in all_rows}),
+                      pages=pages, sm=sm, an=an, an_all=an_all, latest=latest, signal_names=sorted({r.signal_name for r in all_rows}),
                       charts=Markup(json.dumps(charts)), now=now)
 
 
@@ -360,6 +379,28 @@ def admin_page(request: Request):
     return render(request, "admin.html", member_pw=pw, member_month=month, profiles=profiles,
                   all_channels=all_channels, member_user=settings.member_username,
                   now=datetime.now(WIB), preview=request.session.pop("preview", None))
+
+
+@app.post("/admin/membership")
+def admin_membership(request: Request, csrf: str = Form(""), judul: str = Form(""), kode: str = Form(""),
+                     url: str = Form("")):
+    require_admin(request)
+    check_csrf(request, csrf)
+    url = url.strip()
+    if url and not url.startswith(("https://", "http://")):
+        flash(request, "Link harus diawali https://", "err")
+        return RedirectResponse("/admin#membership", status_code=303)
+    from app.models import Setting
+    with SessionLocal() as s:
+        val = json.dumps({"judul": judul.strip()[:80], "kode": kode.strip()[:30], "url": url[:200]})
+        row = s.get(Setting, MEMBERSHIP_KEY)
+        if row:
+            row.value = val
+        else:
+            s.add(Setting(key=MEMBERSHIP_KEY, value=val))
+        s.commit()
+    flash(request, "Info membership disimpan.")
+    return RedirectResponse("/admin#membership", status_code=303)
 
 
 @app.post("/admin/member/ganti")
@@ -695,27 +736,30 @@ def admin_screener_run(request: Request, csrf: str = Form("")):
 @app.get("/backtest", response_class=HTMLResponse)
 def backtest_page(request: Request, jenis: str = "", dim: str = "ma20"):
     if role_of(request) not in ("admin", "member"):
-        raise HTTPException(403)
+        return render(request, "gate.html", ic="activity", title="Backtest pola",
+                      sub="Peluang rebound tiap jenis sinyal dari alert yang sudah selesai.")
     from app import backtest as bt
     if dim not in bt.DIMENSIONS:
         dim = "ma20"
     with SessionLocal() as s:
         rows = bt.dataset(s)
         pending = s.query(Signal).filter(Signal.bt_features.is_(None)).count()
+        slug_of = {r[0].signal_name: r[0].channel.slug for r in rows}
     names = sorted({r[0].signal_name for r in rows})
     jenis = jenis if jenis in names else ""
     sel = [r for r in rows if not jenis or r[0].signal_name == jenis]
     total = bt.stats([r[2] for r in sel]).to_dict()
     return render(request, "backtest.html", per=bt.per_signal(rows), names=names, jenis=jenis, dim=dim,
                   dims=bt.DIMENSIONS, brk=bt.breakdown(rows, dim, jenis or None), total=total, n_all=len(rows),
-                  pending=pending, min_sample=bt.MIN_SAMPLE)
+                  pending=pending, min_sample=bt.MIN_SAMPLE, slug_of=slug_of)
 
 
 # ---------- laporan PDF ----------
 @app.get("/laporan", response_class=HTMLResponse)
 def report_page(request: Request, channel: str = "bot-1"):
     if role_of(request) not in ("admin", "member"):
-        raise HTTPException(403)
+        return render(request, "gate.html", ic="download", title="Laporan PDF",
+                      sub="Rekap mingguan dan bulanan lengkap dengan grafik.")
     from app.report import recent_periods
     today = datetime.now(WIB).date()
     weeks, months = recent_periods(today)
