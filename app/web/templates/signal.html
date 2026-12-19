@@ -25,7 +25,8 @@
     <div class="fact"><span>Max gain</span><b class="up">{{ pct(sig.max_gain_pct) }}</b></div>
     <div class="fact"><span>Kena target</span><b>{{ hplus(sig.tp_hit_day) }}</b></div>
     <div class="fact"><span>Turun terdalam</span><b class="down">{{ pct(sig.max_drawdown_pct) }}</b></div>
-    <div class="fact"><span>Floating</span><b class="{{ 'up' if (sig.floating_pct or 0) > 0 else 'down' if (sig.floating_pct or 0) < 0 else '' }}">{{ pct(sig.floating_pct) }}</b></div>
+    <div class="fact"><span>Floating</span><b class="{{ 'up' if (sig.floating_pct or 0) > 0 else 'down' if (sig.floating_pct or 0) < 0 else '' }}">{{ pct(sig.floating_pct) }}</b>
+      {% if sig.last_price %}<small class="fact-sub">harga terakhir {{ rp(sig.last_price) }}</small>{% endif %}</div>
     <div class="fact"><span>Hari dipantau</span><b>{{ ((sig.days_tracked or 0) + 1) if days else 0 }} / {{ track_total }}</b></div>
   </div>
 </section>
