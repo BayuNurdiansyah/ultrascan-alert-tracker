@@ -10,9 +10,9 @@
 {# Banner membership (Stockbit community) #}
 {% macro membership_banner() %}
 <a class="mship" href="/membership">
-  <span class="mship-tag">Membership</span>
-  <span class="mship-tx"><b>{{ mship.judul }}</b><span>Kode <b class="num">{{ mship.kode }}</b> atau buka {{ mship.url.replace('https://', '') }}</span></span>
-  <span class="mship-go">Gabung {{ icon('chevron-right') }}</span>
+  <span class="mship-tag">{{ icon('users') }} MEMBERSHIP</span>
+  <span class="mship-tx"><b>{{ mship.judul }}</b><span>Kode <b class="mship-code num">{{ mship.kode }}</b> · buka semua fitur member</span></span>
+  <span class="mship-go">Gabung sekarang {{ icon('chevron-right') }}</span>
 </a>
 {% endmacro %}
 

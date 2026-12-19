@@ -10,8 +10,22 @@
     stroke="{{ 'var(--up)' if r.status == 'WIN' else 'var(--down)' if r.status == 'LOSE' else 'var(--amber)' }}"/>
 </svg>{% else %}<span class="faint" style="font-size:12px;display:block">{{ 'Baru hari pertama' if r.days else 'Menunggu harga' }}</span>{% endif %}{% endmacro %}
 
+{% macro emiten_list(label) %}
+<div class="inl" id="emiten">
+  {% for r in rows %}{% set t = local(r.alert_time) %}
+  <a class="inl-row" href="/sinyal/{{ r.id }}">
+    <span class="inl-code">{{ r.stock }}</span>
+    <span class="inl-meta">{{ t.strftime('%d/%m %H:%M') }}{% if r.signal_family == 'BOW' %} · Buy {{ r.level }}{% endif %}<br><span class="faint">{{ rp(r.entry_price) }}</span></span>
+    <span class="inl-gain num {{ 'up' if (r.max_gain_pct or 0) > 0 else 'down' if (r.max_gain_pct or 0) < 0 else '' }}">{{ pct(r.max_gain_pct) }}</span>
+    <span class="st {{ r.status }}">{{ status_text(r) }}</span>
+  </a>
+  {% else %}<div class="empty" style="padding:12px">Belum ada emiten.</div>{% endfor %}
+  {% if total_rows > rows|length %}<a class="inl-more" href="#tabel">Lihat semua {{ total_rows }} emiten {{ label }} {{ icon('chevron-right') }}</a>{% endif %}
+</div>
+{% endmacro %}
+
 {% block main %}
-{% set filtered = f.signal or f.stock or f.start or f.status %}
+{% set filtered = f.stock or f.start or f.status %}
 {% set tabel_html %}<section class="glass section" id="tabel">
   <div class="hd"><h2>{{ (f.signal[4:] if f.signal.startswith("fam:") else f.signal) or f.stock or "Semua sinyal" }}</h2><span class="faint" style="font-size:13px">{{ total_rows }} hasil</span><span class="grow"></span>
     <a class="btn ghost sm" href="/channel/{{ ch.slug }}/csv{{ qs(f) }}">{{ icon('download') }} Download CSV</a></div>
@@ -102,7 +116,7 @@
   <div class="empty">Tidak ada sinyal yang cocok. <a href="/channel/{{ ch.slug }}#tabel" style="text-decoration:underline">Hapus semua filter</a></div>
   {% endif %}
 </section>{% endset %}
-{% if role == 'umum' %}{{ ui.membership_banner() }}{% endif %}
+{% if role != 'member' %}{{ ui.membership_banner() }}{% endif %}
 {% call ui.head('radio' if ch.slug == 'bot-1' else 'list', ch.name,
   'Alert real-time beserta hasil tracking sampai H30.' if ch.slug == 'bot-1' else 'Sinyal BSJP, BOW, dan swing yang diinput manual, ditracking sampai H30.') %}
   <span class="live"><i></i>Update tiap 15 menit<span class="long">&nbsp;saat jam bursa</span></span>
@@ -150,16 +164,18 @@
     <div class="fam-list">
       {% for fm in an_all.families %}
       <div class="fam {{ 'on' if f.signal == 'fam:' ~ fm.name or f.signal in fm.signals|map(attribute='name')|list }}">
-        <a class="fam-hd" href="{{ qs(f, signal='fam:' ~ fm.name, page=1) }}">
+        <a class="fam-hd" id="j-{{ fm.name|replace(' ', '-') }}" href="{{ '?' if f.signal == 'fam:' ~ fm.name else qs(f, signal='fam:' ~ fm.name, page=1) }}#j-{{ fm.name|replace(' ', '-') }}">
           <span class="fam-n">{{ fm.name }}</span>
           <span class="fam-c"><b class="up num">{{ fm.win }}</b><span class="faint">/{{ fm.total }}</span></span>
           <span class="fam-w">{{ pct(fm.winrate, sign=False, nd=1) if fm.winrate is not none else '-' }}</span>
         </a>
+        {% if f.signal == 'fam:' ~ fm.name %}{{ emiten_list(fm.name) }}{% endif %}
         {% if fm.signals|length > 1 or fm.signals[0].name != fm.name %}
         <div class="fam-sigs">{% for g in fm.signals %}
-          <a href="{{ qs(f, signal=g.name, page=1) }}" class="{{ 'on' if f.signal == g.name }}">
-            <span>{{ g.name }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
+          <a id="j-{{ g.name|replace(' ', '-') }}" href="{{ '?' if f.signal == g.name else qs(f, signal=g.name, page=1) }}#j-{{ g.name|replace(' ', '-') }}" class="{{ 'on' if f.signal == g.name }}">
+            <span>{{ g.name }} {{ icon('chevron-down' if f.signal == g.name else 'chevron-right') }}</span><b class="num">{{ g.win }}<i>/{{ g.total }}</i></b>
             <span class="bar2"><i style="width:{{ g.winrate or 0 }}%"></i></span></a>
+          {% if f.signal == g.name %}{{ emiten_list(g.name) }}{% endif %}
         {% endfor %}</div>{% endif %}
       </div>
       {% endfor %}

@@ -742,3 +742,34 @@ main > .stats { margin-top: 18px; padding-bottom: 4px; }
 .ms-code > span { font-size: 12.5px; color: var(--muted); }
 .ms-code > b { font: 800 46px/1 var(--display); letter-spacing: .06em; color: var(--brand); }
 .fact-note { font-size: 10.5px; font-style: normal; font-weight: 500; color: var(--faint); text-transform: none; letter-spacing: 0; }
+
+/* banner membership lebih menonjol */
+.mship { padding: 14px 16px; border-width: 2px; border-color: var(--brand);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 30%, var(--ink-2)), color-mix(in srgb, var(--brand) 8%, var(--ink-2)) 75%);
+  box-shadow: 0 10px 30px -12px var(--brand-glow); animation: mship-glow 2.4s ease-in-out infinite; }
+@keyframes mship-glow { 0%, 100% { box-shadow: 0 10px 30px -14px var(--brand-glow); } 50% { box-shadow: 0 10px 34px -6px var(--brand-glow); } }
+@media (prefers-reduced-motion: reduce) { .mship { animation: none; } }
+.mship-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 11px; }
+.mship-tag .i { width: 15px; height: 15px; }
+.mship-tx > b { font: 800 19px/1.15 var(--display); letter-spacing: .01em; }
+.mship-tx > span { font-size: 13px; color: var(--text); opacity: .85; }
+.mship-code { font: 800 16px/1 var(--display); color: #fff; background: var(--brand); padding: 2px 7px; border-radius: 6px; letter-spacing: .06em; }
+.mship-go { color: #fff; background: var(--brand); padding: 9px 14px; border-radius: 10px; font-size: 14px; }
+[data-theme="light"] .mship { background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 16%, #fff), #fff 80%); }
+[data-theme="light"] .mship-tx > span { color: var(--text); }
+@media (max-width: 420px) { .mship { padding: 12px; gap: 10px; } .mship-tag { font-size: 11px; padding: 6px 8px; } .mship-tx > b { font-size: 16px; } }
+/* daftar emiten langsung di bawah jenis sinyal yang diketuk */
+.inl { display: grid; background: color-mix(in srgb, var(--brand) 5%, var(--ink)); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge); }
+.fam .inl .inl-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto auto; gap: 10px; row-gap: 4px; align-items: center; padding: 9px 12px; }
+.fam .inl .inl-row + .inl-row { border-top: 1px solid var(--edge); }
+.inl-row:hover { background: var(--glass-2); }
+.fam .inl .inl-code { font: 800 18px/1 var(--display); letter-spacing: .02em; }
+.inl-meta { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.inl-gain { font: 700 15px/1 var(--display); text-align: right; }
+.inl-row .st { font-size: 11px; padding: 3px 8px; }
+.fam .inl .inl-more { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 10px; font-size: 13px; font-weight: 700; color: var(--brand); border-top: 1px solid var(--edge); }
+.inl-more .i { width: 14px; height: 14px; }
+.fam-sigs a .i { width: 14px; height: 14px; vertical-align: -2px; color: var(--faint); }
+[id^="j-"] { scroll-margin-top: 70px; }
+[data-theme="light"] .inl { background: color-mix(in srgb, var(--brand) 4%, #fff); }
+@media (max-width: 420px) { .fam .inl .inl-row { grid-template-columns: 56px minmax(0, 1fr) auto; } .fam .inl .inl-row .st { grid-column: 2 / -1; justify-self: start; } }

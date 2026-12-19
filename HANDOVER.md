@@ -91,7 +91,7 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
 3. AI ada di halaman tiap emiten. Di HP ada tombol lompat **Tracking H1-H30 / Analisa AI**. Fitur member yang
    dibuka pengunjung umum (AI, Backtest, Laporan, Video) menampilkan kotak **Khusus membership** + tombol join.
 4. Banner **Membership** (Join External Community Stockbit, kode S84618, https://stockbit.com/community/S84618)
-   di atas halaman alert dan manual, **hanya untuk pengunjung umum** (member/admin tidak melihatnya). Bisa diubah admin di Kelola > Info membership (tabel settings, key `membership`).
+   di atas halaman alert dan manual, untuk **pengunjung umum dan admin** (member yang login tidak melihatnya), dibuat menonjol (border merah tebal, kode di badge, tombol Gabung sekarang, glow halus). Bisa diubah admin di Kelola > Info membership (tabel settings, key `membership`).
 5. Feed "Alert terbaru" dihapus.
 6. Kartu "Kena target di hari alert" punya tombol **Lihat sebaran hari kena target** (H1..H10, H11+, rata-rata, median, persen sampai H3).
 8. Backtest: tiap jenis punya link **lihat emiten**. Alert lama yang **masih TRACKING** ikut dianalisa AI dengan
@@ -109,7 +109,8 @@ tombol perbarui data, pesan asli Telegram (admin). Di luar SOW dan belum dibuat:
   (bukan di dasar halaman); tanpa filter tetap di bawah analisa.
 - Urutan halaman channel: banner membership, judul, kartu Total alert/Tracking aktif/Target tercapai/Rata-rata gain,
   win rate + target per jenis sinyal, (daftar emiten kalau ada filter), analisa, (daftar emiten tanpa filter).
-  Ketuk jenis sinyal = halaman dimuat dari atas (tanpa loncat), user geser sendiri ke daftar emiten.
+  Ketuk jenis sinyal = daftar emiten (15 teratas) **langsung terbuka di bawah baris itu** seperti accordion,
+  halaman berhenti di baris yang diketuk; ketuk lagi untuk menutup. "Lihat semua N emiten" ke tabel lengkap.
 
 - Laporan PDF: tambah **Semua waktu** (dari alert pertama sampai hari ini) di bawah bulanan,
   URL `/laporan/<channel>/semua/all.pdf`. Grafik otomatis per minggu kalau rentangnya lebih dari 45 hari bursa.

@@ -245,7 +245,7 @@ def test_csv_per_sinyal_ikut_aturan_jeda(monkeypatch):
 def test_channel_ringkasan_jenis_banner_dan_cari_keluarga(monkeypatch):
     c = _client(monkeypatch, "member")
     html = c.get("/channel/bot-1").text
-    assert 'class="mship"' not in html and "Target tercapai per jenis sinyal" in html
+    assert 'class="mship"' not in html and "Target tercapai per jenis sinyal" in html   # member tidak melihat banner
     assert "feed-row" not in html and "Cari kode emiten" in html
     fam = c.get("/channel/bot-1?signal=fam:SCALP").text
     assert "Hapus semua" in fam
